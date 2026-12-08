@@ -76,7 +76,7 @@ jobs:
       - name: Publish self-contained Windows x64
         run: dotnet publish FileExplorer.csproj --configuration Release --runtime win-x64 --self-contained true --output dist/app --no-restore
 
-      - name: Run application self-tests
+      - name: Run integrity feature self-tests
         shell: pwsh
         run: |
           $process = Start-Process -FilePath (Join-Path $PWD 'dist/app/FileLabs.exe') -ArgumentList '--integrity-selftest' -Wait -PassThru
