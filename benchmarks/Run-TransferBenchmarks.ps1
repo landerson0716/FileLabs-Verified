@@ -16,11 +16,15 @@ public static class FileLabsBenchNative {
  private delegate uint Progress(long a,long b,long c,long d,uint e,uint f,IntPtr g,IntPtr h,IntPtr i);
  [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true,EntryPoint="CopyFileExW")]
  private static extern bool CopyFileEx(string s,string d,Progress p,IntPtr x,IntPtr c,uint flags);
- public static void Copy(string s,string d,bool direct) {
-  Progress cb=(a,b,c,e,f,g,h,i,j)=>0;
-  uint flags=1u | (direct ? 0x1000u : 0u);
-  if(!CopyFileEx(s,d,cb,IntPtr.Zero,IntPtr.Zero,flags)) throw new Win32Exception(Marshal.GetLastWin32Error());
-  GC.KeepAlive(cb);
+ public static void CopyMany(string[] sources,string destination,int workers) {
+  System.Threading.Tasks.Parallel.ForEach(System.Linq.Enumerable.Range(0,sources.Length),
+   new System.Threading.Tasks.ParallelOptions{MaxDegreeOfParallelism=workers}, i => {
+    string s=sources[i], d=System.IO.Path.Combine(destination,System.IO.Path.GetFileName(s));
+    Progress cb=(a,b,c,e,f,g,h,j,k)=>0;
+    uint flags=1u | (new System.IO.FileInfo(s).Length >= 64L*1024*1024 ? 0x1000u : 0u);
+    if(!CopyFileEx(s,d,cb,IntPtr.Zero,IntPtr.Zero,flags)) throw new Win32Exception(Marshal.GetLastWin32Error());
+    GC.KeepAlive(cb);
+   });
  }
 }
 '@
@@ -37,9 +41,7 @@ function Invoke-Profile([string]$Name,[IO.FileInfo[]]$Files,[int]$Workers,[int]$
  $dest=Join-Path $DestinationRoot "$Name-w$Workers-r$Repeat"; Reset-Directory $dest
  $opts=[Threading.Tasks.ParallelOptions]::new(); $opts.MaxDegreeOfParallelism=$Workers
  $sw=[Diagnostics.Stopwatch]::StartNew()
- [Threading.Tasks.Parallel]::ForEach($Files,$opts,[Action[IO.FileInfo]]{
-  param($f); [FileLabsBenchNative]::Copy($f.FullName,(Join-Path $dest $f.Name),($f.Length -ge 64MB))
- })
+ [FileLabsBenchNative]::CopyMany([string[]]@($Files | ForEach-Object { $_.FullName }),$dest,$Workers)
  $sw.Stop()
  $copied=@(Get-ChildItem -LiteralPath $dest -File)
  if($copied.Count -ne $Files.Count) { throw "File count validation failed for $Name / $Workers workers" }
