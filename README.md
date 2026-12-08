@@ -6,18 +6,18 @@ A Windows-focused, verification-oriented extension of [File Labs](https://github
 
 The aim is to retain File Labs' familiar file-management experience and transfer engine while adding stronger, repeatable integrity checks and clear evidence-style reports.
 
-Planned capabilities:
+Implemented capabilities:
 
-- Retain the existing post-transfer xxHash3 verification.
-- Generate a saved transfer verification report in the destination.
-- Create SHA-256 and SHA-512 manifests for files and folders.
-- Verify a folder later against a previously generated manifest.
+- Retain post-transfer verification, with xxHash3, SHA-256 or SHA-512 selectable.
+- Generate HTML and JSON transfer reports in the destination folder.
+- Create versioned SHA-256, SHA-512 or xxHash3 folder manifests.
+- Verify a folder later against a saved manifest, identifying missing, changed, extra and unreadable files.
 - Clearly distinguish successful verification, mismatches, and items that could not be read.
-- Build a self-contained Windows x64 release through GitHub Actions.
+- Build and publish a self-contained Windows x64 application through GitHub Actions.
 
 ## Status
 
-The repository is being prepared for source migration and feature work. The original Windows application source and required runtime assets will be brought across before feature implementation. No release build is claimed at this stage.
+The Windows application builds and publishes successfully in GitHub Actions. The isolated integrity self-tests pass. Transfer-report generation still needs dedicated end-to-end tests and manual validation in the desktop application before this should be treated as a production-ready forensic tool.
 
 ## Upstream project and licence
 
