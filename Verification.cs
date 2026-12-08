@@ -165,15 +165,20 @@ public static class VerificationService
         WriteJsonAtomic(jsonPath, report);
         var html = new StringBuilder();
         html.Append("<!doctype html><html><head><meta charset=\"utf-8\"><title>FileLabs transfer report</title><style>")
-            .Append("body{font:14px Segoe UI,Arial;margin:32px;color:#20242b}table{border-collapse:collapse;width:100%;margin-top:20px}th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left;word-break:break-word}.pass{color:#087443}.fail{color:#b42318}</style></head><body>")
+            .Append("body{font:14px Segoe UI,Arial;margin:32px;color:#20242b}table{border-collapse:collapse;width:100%;margin-top:20px}th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left;word-break:break-word}.result{white-space:nowrap;text-align:center;width:64px;font-size:18px;font-weight:700}.size{white-space:nowrap}.pass{color:#087443}.fail{color:#b42318}</style></head><body>")
             .Append("<h1>FileLabs transfer verification report</h1><h2 class=\"").Append(report.OverallResult == "VERIFIED" ? "pass" : "fail").Append("\">")
             .Append(E(report.OverallResult)).Append("</h2><p>Application: FileLabs-Verified ").Append(E(report.ToolVersion)).Append("<br>Operation: ").Append(E(report.Operation)).Append("<br>Destination: ").Append(E(report.Destination))
-            .Append("<br>Algorithm: ").Append(E(report.Algorithm)).Append("<br>Started UTC: ").Append(report.StartedUtc.ToString("O"))
-            .Append("<br>Finished UTC: ").Append(report.FinishedUtc.ToString("O")).Append("</p><p>Files recorded: ").Append(report.FileCount)
+            .Append("<br>Algorithm: ").Append(E(report.Algorithm)).Append("<br>Started: ").Append(report.StartedUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture))
+            .Append("<br>Finished: ").Append(report.FinishedUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)).Append("</p><p>Files recorded: ").Append(report.FileCount)
             .Append(" · Failed: ").Append(report.FailedCount).Append(" · Skipped: ").Append(report.SkippedCount).Append("</p><table><tr><th>Result</th><th>Relative path</th><th>Size</th><th>Source</th><th>Destination file</th><th>Source digest</th><th>Destination digest</th></tr>");
         foreach (var f in report.Files)
-            html.Append("<tr><td>").Append(E(f.Outcome)).Append("</td><td>").Append(E(f.RelativePath)).Append("</td><td>").Append(f.Length)
+        {
+            bool matched = f.Outcome == "MATCH";
+            html.Append("<tr><td class=\"result ").Append(matched ? "pass" : "fail").Append("\" title=\"").Append(E(f.Outcome)).Append("\">")
+                .Append(matched ? "&#10003;" : "&#10007;").Append("</td><td>").Append(E(f.RelativePath)).Append("</td><td class=\"size\">")
+                .Append((f.Length / (1024d * 1024d)).ToString("N2", System.Globalization.CultureInfo.InvariantCulture)).Append(" MB")
                 .Append("</td><td>").Append(E(f.SourcePath)).Append("</td><td>").Append(E(f.DestinationPath)).Append("</td><td>").Append(E(f.SourceDigest)).Append("</td><td>").Append(E(f.DestinationDigest)).Append("</td></tr>");
+        }
         foreach (var error in report.Errors) html.Append("<tr><td>ERROR</td><td colspan=\"6\">").Append(E(error)).Append("</td></tr>");
         html.Append("</table><p>A successful hash comparison demonstrates byte-for-byte agreement at verification time. This report does not independently authenticate the source media, operator, or chain of custody.</p></body></html>");
         File.WriteAllText(htmlPath, html.ToString(), Encoding.UTF8);
