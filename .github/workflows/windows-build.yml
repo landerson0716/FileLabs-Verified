@@ -10,6 +10,8 @@ on:
       - '**/*.xaml'
       - '**.csproj'
       - 'docs/**'
+      - 'installer/**'
+      - 'build.ps1'
   workflow_dispatch:
 
 permissions:
@@ -88,9 +90,37 @@ jobs:
           }
           Write-Host 'FileLabs integrity self-tests passed.'
 
-      - name: Upload build output
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $iscc = @(
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw 'Inno Setup compiler was not found.' }
+          $version = (Select-Xml -Path FileExplorer.csproj -XPath '/Project/PropertyGroup/Version' | Select-Object -First 1).Node.InnerText
+          if (-not $version) { throw 'Could not read app version from FileExplorer.csproj.' }
+          & $iscc "/DAppVersion=$version" installer/FileLabs.iss /Q
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+          $setup = "dist/FileLabs-$version-setup.exe"
+          if (-not (Test-Path $setup)) { throw "Installer output missing: $setup" }
+          Write-Host "Created $setup"
+
+      - name: Upload portable build
         uses: actions/upload-artifact@v4
         with:
           name: FileLabs-Verified-win-x64
           path: dist/app/
+          if-no-files-found: error
+
+      - name: Upload Windows setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: FileLabs-Verified-Setup
+          path: dist/*-setup.exe
           if-no-files-found: error
