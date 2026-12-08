@@ -93,7 +93,7 @@ public static class VerificationService
         var manifest = JsonSerializer.Deserialize<FolderManifest>(File.ReadAllText(manifestPath), JsonOptions)
             ?? throw new InvalidDataException("The manifest is empty or invalid.");
         if (manifest.FormatVersion != 1) throw new InvalidDataException("This manifest format version is not supported.");
-        root = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        root = NormalizeRoot(root);
         string rootPrefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
         var checks = new List<FileCheck>();
         var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -224,7 +224,7 @@ public sealed class VerificationWindow : Window
         row.Children.Add(new TextBlock { Text = "Hash algorithm", VerticalAlignment = VerticalAlignment.Center });
         row.Children.Add(algorithm);
         panel.Children.Add(row);
-        var create = new Button { Content = "Create folder manifest…", Padding = new Thickness(12, 8), Margin = new Thickness(0, 16, 0, 6), HorizontalAlignment = HorizontalAlignment.Left };
+        var create = new Button { Content = "Create folder manifest…", Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 16, 0, 6), HorizontalAlignment = HorizontalAlignment.Left };
         create.Click += Create_Click; panel.Children.Add(create);
         var verify = new Button { Content = "Verify folder against manifest…", Padding = new Thickness(12, 8), HorizontalAlignment = HorizontalAlignment.Left };
         verify.Click += Verify_Click; panel.Children.Add(verify);
