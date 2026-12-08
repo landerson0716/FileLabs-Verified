@@ -152,7 +152,13 @@ public partial class App : Application
         {
             int marker = Array.FindIndex(e.Args, a => a.StartsWith("--explorer-"));
             string action = e.Args[marker]["--explorer-".Length..];
-            string[] paths = e.Args.Skip(marker + 1).Where(a => File.Exists(a) || Directory.Exists(a)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            int pathStart = marker + 1;
+            if (action == "hash" && pathStart < e.Args.Length)
+            {
+                action += "|" + e.Args[pathStart];
+                pathStart++;
+            }
+            string[] paths = e.Args.Skip(pathStart).Where(a => File.Exists(a) || Directory.Exists(a)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             Dispatcher.BeginInvoke(() => window.RunExplorerCommand(action, paths));
         }
     }
