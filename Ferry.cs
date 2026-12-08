@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 
 namespace FileExplorer;
 
@@ -26,10 +25,6 @@ public class Job : INotifyPropertyChanged
     public string Destination { get; init; }
     public bool IsMove { get; init; }
     public bool Verify { get; init; }
-    public string VerifyAlgorithm { get; init; }
-    public DateTime StartedUtc { get; } = DateTime.UtcNow;
-    public readonly System.Collections.Concurrent.ConcurrentQueue<TransferFileRecord> ReportFiles = new();
-    public readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Source, string Target, string Outcome)> VerificationResults = new(StringComparer.OrdinalIgnoreCase);
     public bool Parallel { get; init; } // Settings → Transfers: small files several at once, where the drives take it well
     public IReadOnlyDictionary<string, string> Names { get; init; } // source → the exact name it gets there (Undo puts back original names)
     public string Journal { get; internal set; } // where each arrival is written down as it happens, so a crash doesn't lose what Undo needs
@@ -193,7 +188,7 @@ public static class Ferry
     // Same destination volume → runs after the previous job there; other volumes run in parallel.
     public static Job Submit(IEnumerable<string> sources, string destination, bool move, IReadOnlyDictionary<string, string> names = null, string journal = null)
     {
-        var job = new Job { Sources = sources.ToList(), Destination = destination, IsMove = move, Verify = Settings.Verify, VerifyAlgorithm = Settings.VerifyAlgorithm, Parallel = Settings.ParallelCopy, Names = names, Journal = journal };
+        var job = new Job { Sources = sources.ToList(), Destination = destination, IsMove = move, Verify = Settings.Verify, Parallel = Settings.ParallelCopy, Names = names, Journal = journal };
         var lane = Path.GetPathRoot(destination);
         lock (lanes)
         {
@@ -234,30 +229,6 @@ public static class Ferry
         {
             job.Current = ""; job.CurrentSize = job.CurrentDone = 0;
             job.CloseJournal();
-            try
-            {
-                var files = job.ReportFiles.ToList();
-                if (files.Count > 0)
-                {
-                    var reported = files.Select(f =>
-                    {
-                        var result = job.VerificationResults.TryGetValue(f.SourcePath, out var v) ? v : (Source: "", Target: "", Outcome: job.Verify ? "NOT_VERIFIED" : "NOT_CHECKED");
-                        return f with { Outcome = result.Outcome, SourceDigest = result.Source, DestinationDigest = result.Target };
-                    }).ToList();
-                    var overall = job.IsCancelled ? "INCOMPLETE" : job.Errors.IsEmpty && reported.All(f => f.Outcome == "MATCH") && job.Verify ? "VERIFIED"
-                        : job.Verify ? "NOT_VERIFIED" : "TRANSFERRED — HASH VERIFICATION NOT ENABLED";
-                    var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
-                    var stem = Path.Combine(job.Destination, $"FileLabs-Transfer-{stamp}-{Guid.NewGuid().ToString("N")[..8]}");
-                    var report = new TransferReport(1, "FileLabs-Verified", job.StartedUtc, DateTime.UtcNow, job.IsMove ? "Move" : "Copy",
-                        job.Destination, job.VerifyAlgorithm, overall, reported.Count, job.FailedFiles, job.SkippedFiles, reported, job.Errors.ToList());
-                    VerificationService.WriteTransferReport(report, stem + ".html", stem + ".json");
-                    job.Notes.Enqueue("Transfer report saved: " + Path.GetFileName(stem) + ".html");
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-            {
-                job.Notes.Enqueue("Transfer report could not be saved: " + ex.Message);
-            }
             Finished?.Invoke(job);
         }
     }
@@ -365,9 +336,6 @@ public static class Ferry
                     Interlocked.Add(ref job.DoneFiles, holds.Files);
                     Interlocked.Add(ref job.DoneBytes, holds.Bytes);
                     job.Arrived(s, target, moved: true);
-                    string sourcePrefix = s.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
-                    foreach (var file in plan.Files.Where(f => f.Source.StartsWith(sourcePrefix, StringComparison.OrdinalIgnoreCase) || f.Source.Equals(s, StringComparison.OrdinalIgnoreCase)))
-                        job.ReportFiles.Enqueue(new TransferFileRecord(file.Relative, file.Source, Path.Combine(job.Destination, file.Relative), file.Size, DateTime.MinValue, "MOVED_NO_HASH"));
                 }
                 else { job.Errors.Enqueue($"{name}: {LastError()}"); Interlocked.Add(ref job.FailedFiles, holds.Files); }
             }
@@ -429,7 +397,6 @@ public static class Ferry
                 Interlocked.Increment(ref job.DoneFiles);
                 if (!sameDiskMove) lock (copied) copied.Add((e.Source, w.Target, e.Size, e.Relative));
                 if (!w.Overwrite) job.Arrived(e.Source, w.Target, sameDiskMove);
-                job.ReportFiles.Enqueue(new TransferFileRecord(e.Relative, e.Source, w.Target, e.Size, sameDiskMove ? DateTime.MinValue : File.GetLastWriteTimeUtc(e.Source), sameDiskMove ? "MOVED_NO_HASH" : "COPIED"));
             }
             else { job.Errors.Enqueue($"{e.Relative}: {error}"); Interlocked.Increment(ref job.FailedFiles); } // one bad file doesn't stop the other thousand
         }
@@ -483,24 +450,20 @@ public static class Ferry
                 var a = Digest(job, f.Source);
                 var b = Digest(job, f.Target);
                 if (a == null || b == null) break; // cancelled midway: says nothing either way
-                if (a != b) { bad.Add(f.Source); job.VerificationResults[f.Source] = (a, b, "MISMATCH"); job.Errors.Enqueue($"{f.Relative}: copy does not match the source"); }
-                else job.VerificationResults[f.Source] = (a, b, "MATCH");
+                if (a != b) { bad.Add(f.Source); job.Errors.Enqueue($"{f.Relative}: copy does not match the source"); }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 bad.Add(f.Source);
-                job.VerificationResults[f.Source] = ("", "", "UNREADABLE");
                 job.Errors.Enqueue($"{f.Relative}: could not verify, {ex.Message}");
             }
         }
         return bad;
     }
 
-    static string Digest(Job job, string path)
+    static ulong? Digest(Job job, string path)
     {
-        using var xx = job.VerifyAlgorithm == "xxHash3" ? new System.IO.Hashing.XxHash3() : null;
-        using var crypto = job.VerifyAlgorithm == "SHA-256" ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256)
-            : job.VerifyAlgorithm == "SHA-512" ? IncrementalHash.CreateHash(HashAlgorithmName.SHA512) : null;
+        var hasher = new System.IO.Hashing.XxHash3();
         var buffer = new byte[1024 * 1024];
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
         int n;
@@ -508,10 +471,10 @@ public static class Ferry
         {
             if (job.IsCancelled) return null;
             while (job.Paused) Thread.Sleep(60);
-            if (xx != null) xx.Append(buffer.AsSpan(0, n)); else crypto.AppendData(buffer, 0, n);
+            hasher.Append(buffer.AsSpan(0, n));
             job.AddBytes(n);
         }
-        return Convert.ToHexString(xx != null ? xx.GetCurrentHash() : crypto.GetHashAndReset()).ToLowerInvariant();
+        return hasher.GetCurrentHashAsUInt64();
     }
 
     static void RemoveEmptyTree(string root)

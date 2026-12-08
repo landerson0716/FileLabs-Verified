@@ -48,7 +48,6 @@ public partial class SettingsWindow : Window
         DotsHiddenBox.IsChecked = Settings.DotsHidden;
         ShortcutFoldersBox.IsChecked = Settings.ShortcutsWithFolders;
         VerifyBox.IsChecked = Settings.Verify;
-        VerifyAlgorithmBox.SelectedItem = VerifyAlgorithmBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Content == Settings.VerifyAlgorithm);
         ParallelBox.IsChecked = Settings.ParallelCopy;
         CloseTransfersBox.IsChecked = Settings.CloseTransfersWhenDone;
         F5CopiesBox.IsChecked = Settings.F5Copies;
@@ -101,7 +100,7 @@ public partial class SettingsWindow : Window
         "autoscroll", "autoscrollx", "agebadges", "sidebarhidden",
     };
     internal static readonly string[] FilesKeys = { "hidden", "dothidden", "shortcutfolders", "internaleditor", "quicklook", "itemtips", "tipdelay", "deletesound", "nativemenu", "searchlimit", "missingapps" };
-    internal static readonly string[] TransfersKeys = { "verify", "verifyalgorithm", "parallel", "f5copies", "transfers", "transfersclose" };
+    internal static readonly string[] TransfersKeys = { "verify", "parallel", "f5copies", "transfers", "transfersclose" };
     /// What File Labs keeps that isn't a choice in these cards: Windows integration, and what it remembers by itself.
     internal static readonly string[] NotReset =
     {
@@ -590,14 +589,6 @@ public partial class SettingsWindow : Window
     void DeleteSound_Click(object s, RoutedEventArgs e) { Settings.DeleteSound = DeleteSoundBox.IsChecked == true; Settings.Save(); }
     void MissingApps_Click(object s, RoutedEventArgs e) { Settings.MissingApps = MissingAppsBox.IsChecked == true; Settings.Save(); }
     void Verify_Click(object s, RoutedEventArgs e) { Settings.Verify = VerifyBox.IsChecked == true; Settings.Save(); }
-    void VerifyAlgorithm_Changed(object s, SelectionChangedEventArgs e)
-    {
-        if (VerifyAlgorithmBox?.SelectedItem is ComboBoxItem item && item.Content is string value && (value == "xxHash3" || value == "SHA-256" || value == "SHA-512"))
-        {
-            Settings.VerifyAlgorithm = value;
-            Settings.Save();
-        }
-    }
     void Parallel_Click(object s, RoutedEventArgs e) { Settings.ParallelCopy = ParallelBox.IsChecked == true; Settings.Save(); }
     void CloseTransfers_Click(object s, RoutedEventArgs e) { Settings.CloseTransfersWhenDone = CloseTransfersBox.IsChecked == true; Settings.Save(); }
     void F5Copies_Click(object s, RoutedEventArgs e) { Settings.F5Copies = F5CopiesBox.IsChecked == true; Settings.Save(); main.ApplyAppearance(); }
