@@ -81,7 +81,7 @@ jobs:
         run: |
           $process = Start-Process -FilePath (Join-Path $PWD 'dist/app/FileLabs.exe') -ArgumentList '--selftest' -Wait -PassThru
           $code = $process.ExitCode
-          $details = Join-Path $env:TEMP 'filelabs-verification-selftest.txt'
+          $details = Join-Path ([System.IO.Path]::GetTempPath()) 'filelabs-selftest.txt'
           if ($code -ne 0) {
             if (Test-Path $details) { Get-Content $details -Raw | Write-Host }
             throw "FileLabs verification self-tests failed with exit code $code"
