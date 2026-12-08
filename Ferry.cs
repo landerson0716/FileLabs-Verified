@@ -241,14 +241,14 @@ public static class Ferry
                 {
                     var reported = files.Select(f =>
                     {
-                        var result = job.VerificationResults.TryGetValue(f.SourcePath, out var v) ? v : (Source: "", Target: "", Outcome: job.Verify ? "NOT_VERIFIED" : "NOT_CHECKED");
+                        var result = job.VerificationResults.TryGetValue(f.SourcePath, out var v) ? v : (Source: "", Target: "", Outcome: f.Outcome is "SKIPPED" or "MOVED_NO_HASH" or "FAILED" ? f.Outcome : job.Verify ? "NOT_VERIFIED" : "NOT_CHECKED");
                         return f with { Outcome = result.Outcome, SourceDigest = result.Source, DestinationDigest = result.Target };
                     }).ToList();
                     var overall = job.IsCancelled ? "INCOMPLETE" : job.Errors.IsEmpty && reported.All(f => f.Outcome == "MATCH") && job.Verify ? "VERIFIED"
                         : job.Verify ? "NOT_VERIFIED" : "TRANSFERRED — HASH VERIFICATION NOT ENABLED";
                     var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
                     var stem = Path.Combine(job.Destination, $"FileLabs-Transfer-{stamp}-{Guid.NewGuid().ToString("N")[..8]}");
-                    var report = new TransferReport(1, "FileLabs-Verified", job.StartedUtc, DateTime.UtcNow, job.IsMove ? "Move" : "Copy",
+                    var report = new TransferReport(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown", job.StartedUtc, DateTime.UtcNow, job.IsMove ? "Move" : "Copy",
                         job.Destination, job.VerifyAlgorithm, overall, reported.Count, job.FailedFiles, job.SkippedFiles, reported, job.Errors.ToList());
                     VerificationService.WriteTransferReport(report, stem + ".html", stem + ".json");
                     job.Notes.Enqueue("Transfer report saved: " + Path.GetFileName(stem) + ".html");
@@ -399,7 +399,7 @@ public static class Ferry
             if (conflicts.TryGetValue(i, out var c))
             {
                 var ch = choice == Choice.Newer && c.SourceModified <= c.TargetModified ? Choice.Skip : choice;
-                if (ch == Choice.Skip) { job.TotalBytes -= e.Size; job.TotalFiles--; job.SkippedFiles++; continue; }
+                if (ch == Choice.Skip) { job.TotalBytes -= e.Size; job.TotalFiles--; job.SkippedFiles++; job.ReportFiles.Enqueue(new TransferFileRecord(e.Relative, e.Source, target, e.Size, File.GetLastWriteTimeUtc(e.Source), "SKIPPED")); continue; }
                 if (ch == Choice.Rename) target = UniqueName(target, taken); else overwrite = true;
             }
             taken.Add(target);
@@ -431,7 +431,7 @@ public static class Ferry
                 if (!w.Overwrite) job.Arrived(e.Source, w.Target, sameDiskMove);
                 job.ReportFiles.Enqueue(new TransferFileRecord(e.Relative, e.Source, w.Target, e.Size, sameDiskMove ? DateTime.MinValue : File.GetLastWriteTimeUtc(e.Source), sameDiskMove ? "MOVED_NO_HASH" : "COPIED"));
             }
-            else { job.Errors.Enqueue($"{e.Relative}: {error}"); Interlocked.Increment(ref job.FailedFiles); } // one bad file doesn't stop the other thousand
+            else { job.Errors.Enqueue($"{e.Relative}: {error}"); Interlocked.Increment(ref job.FailedFiles); job.ReportFiles.Enqueue(new TransferFileRecord(e.Relative, e.Source, w.Target, e.Size, File.GetLastWriteTimeUtc(e.Source), "FAILED")); } // one bad file doesn't stop the other thousand
         }
 
         // 1.0.61: small files several at a time where both ends take it well (SSDs, network shares: a small file is mostly
