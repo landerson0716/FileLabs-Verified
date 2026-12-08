@@ -12,6 +12,8 @@ public enum HashAlgorithmChoice { XXHash3, SHA256, SHA512 }
 public sealed record ManifestEntry(string Path, long Length, string Algorithm, string Digest, DateTime LastWriteUtc);
 public sealed record FolderManifest(int FormatVersion, string Application, DateTime CreatedUtc, string RootLabel, string Algorithm,
     List<ManifestEntry> Files, List<string> Errors);
+public sealed record TransferFileRecord(string RelativePath, string SourcePath, string DestinationPath, long Length, DateTime SourceLastWriteUtc, string Outcome, string SourceDigest = "", string DestinationDigest = "");
+public sealed record TransferReport(int FormatVersion, string Application, DateTime StartedUtc, DateTime FinishedUtc, string Operation, string Destination, string Algorithm, string OverallResult, int FileCount, int FailedCount, int SkippedCount, List<TransferFileRecord> Files, List<string> Errors);
 public sealed record FileCheck(string Path, string Status, long ExpectedLength, long ActualLength, string ExpectedDigest, string ActualDigest, string Detail);
 public sealed record FolderCheckResult(DateTime CheckedUtc, string Root, string Algorithm, List<FileCheck> Checks, List<string> ExtraFiles, List<string> Errors)
 {
@@ -143,6 +145,25 @@ public static class VerificationService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { errors.Add(ex.Message); }
         return new(DateTime.UtcNow, root, manifest.Algorithm, checks, extras.OrderBy(x => x, StringComparer.Ordinal).ToList(), errors);
+    }
+
+    public static void WriteTransferReport(TransferReport report, string htmlPath, string jsonPath)
+    {
+        WriteJsonAtomic(jsonPath, report);
+        var html = new StringBuilder();
+        html.Append("<!doctype html><html><head><meta charset=\"utf-8\"><title>FileLabs transfer report</title><style>")
+            .Append("body{font:14px Segoe UI,Arial;margin:32px;color:#20242b}table{border-collapse:collapse;width:100%;margin-top:20px}th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left;word-break:break-word}.pass{color:#087443}.fail{color:#b42318}</style></head><body>")
+            .Append("<h1>FileLabs transfer verification report</h1><h2 class=\"").Append(report.OverallResult == "VERIFIED" ? "pass" : "fail").Append("\">")
+            .Append(E(report.OverallResult)).Append("</h2><p>Operation: ").Append(E(report.Operation)).Append("<br>Destination: ").Append(E(report.Destination))
+            .Append("<br>Algorithm: ").Append(E(report.Algorithm)).Append("<br>Started UTC: ").Append(report.StartedUtc.ToString("O"))
+            .Append("<br>Finished UTC: ").Append(report.FinishedUtc.ToString("O")).Append("</p><p>Files recorded: ").Append(report.FileCount)
+            .Append(" · Failed: ").Append(report.FailedCount).Append(" · Skipped: ").Append(report.SkippedCount).Append("</p><table><tr><th>Result</th><th>Relative path</th><th>Size</th><th>Source digest</th><th>Destination digest</th></tr>");
+        foreach (var f in report.Files)
+            html.Append("<tr><td>").Append(E(f.Outcome)).Append("</td><td>").Append(E(f.RelativePath)).Append("</td><td>").Append(f.Length)
+                .Append("</td><td>").Append(E(f.SourceDigest)).Append("</td><td>").Append(E(f.DestinationDigest)).Append("</td></tr>");
+        foreach (var error in report.Errors) html.Append("<tr><td>ERROR</td><td colspan=\"4\">").Append(E(error)).Append("</td></tr>");
+        html.Append("</table><p>A successful hash comparison demonstrates byte-for-byte agreement at verification time. This report does not independently authenticate the source media, operator, or chain of custody.</p></body></html>");
+        File.WriteAllText(htmlPath, html.ToString(), Encoding.UTF8);
     }
 
     public static string WriteFolderReport(FolderCheckResult result, string outputPath)
