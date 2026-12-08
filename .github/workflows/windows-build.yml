@@ -1,10 +1,13 @@
 name: Windows build
 
 on:
+  push:
+    paths:
+      - '.github/workflows/windows-build.yml'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -12,6 +15,50 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Restore complete upstream assets
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'file-labs-main.zip'
+          $extract = Join-Path $env:RUNNER_TEMP 'file-labs-main'
+          Invoke-WebRequest -Uri 'https://github.com/limburatorul/file-labs/archive/refs/heads/main.zip' -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP -Force
+          $source = Join-Path $extract 'file-labs-main'
+          if (-not (Test-Path $source)) { throw 'Upstream source archive did not extract as expected.' }
+
+          Get-ChildItem -LiteralPath $source -File | Where-Object {
+            $_.Name -notin @('README.md', 'LICENSE', '.gitignore')
+          } | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination $env:GITHUB_WORKSPACE -Force
+          }
+
+          foreach ($directory in @('Editor', 'banners', 'installer')) {
+            $from = Join-Path $source $directory
+            if (Test-Path $from) {
+              $to = Join-Path $env:GITHUB_WORKSPACE $directory
+              if (Test-Path $to) { Remove-Item -LiteralPath $to -Recurse -Force }
+              Copy-Item -LiteralPath $from -Destination $to -Recurse -Force
+            }
+          }
+
+          $gitattributes = Join-Path $source '.gitattributes'
+          if (Test-Path $gitattributes) {
+            Copy-Item -LiteralPath $gitattributes -Destination (Join-Path $env:GITHUB_WORKSPACE '.gitattributes') -Force
+          }
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m 'Import complete upstream assets'
+            git push
+          } else {
+            Write-Host 'Upstream assets are already present.'
+          }
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
