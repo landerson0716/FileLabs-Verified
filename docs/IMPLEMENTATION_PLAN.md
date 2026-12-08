@@ -10,24 +10,24 @@
 
 ### Transfer verification
 - [x] Preserve the existing transfer verification flow and allow xxHash3, SHA-256 or SHA-512 selection.
-- Record source and destination paths, file sizes, timestamps, selected algorithm, start/end times, and per-file outcome where available.
-- Never label a transfer verified if a read error or comparison failure occurred.
+- [x] Record source and destination paths, file sizes, timestamps, selected algorithm, start/end times, and per-file outcome where available.
+- [x] Never label a transfer verified if a read error or comparison failure occurred.
 
 ### Independent hashing and manifests
 - [x] Support SHA-256, SHA-512 and xxHash3 for independent folder manifests.
 - [x] Use a versioned JSON manifest with relative paths, file lengths, algorithm identifiers, digests and UTC timestamps.
-- Record manifest creation time and tool/version metadata.
+- [x] Record manifest creation time and tool/version metadata.
 - [x] Record unreadable files, access errors and files that change during hashing as explicit errors.
 
 ### Later folder verification
 - [x] Load a previously generated manifest and compare the current folder against it.
 - [x] Report missing, changed, additional and unreadable files separately.
 - [x] Reject path traversal and reparse-point paths when resolving manifest entries.
-- Explain that a matching hash proves byte-for-byte agreement with the manifest, not the provenance or authenticity of the manifest itself.
+- [x] Explain that a matching hash proves byte-for-byte agreement with the manifest, not the provenance or authenticity of the manifest itself.
 
 ### Reporting
 - [x] Save HTML and JSON transfer reports alongside the destination data; later folder checks can save HTML reports.
-- Include algorithm names and digest values, scope, timestamps, counts, exceptions and an unambiguous overall result.
+- [x] Include algorithm names and digest values, scope, timestamps, counts, exceptions and an unambiguous overall result.
 - Avoid modifying source evidence or existing destination files when producing reports.
 
 ## Release and quality
