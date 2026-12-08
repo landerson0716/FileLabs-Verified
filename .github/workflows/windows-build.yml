@@ -83,11 +83,17 @@ jobs:
       - name: Run application self-tests
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Continue'
           & dist/app/FileLabs.exe --selftest
-          if ($LASTEXITCODE -ne 0) {
-            if (Test-Path "$env:TEMP\filelabs-selftest.txt") { Get-Content "$env:TEMP\filelabs-selftest.txt" }
-            throw "FileLabs self-tests failed with exit code $LASTEXITCODE"
+          $code = $LASTEXITCODE
+          $details = Join-Path $env:TEMP 'filelabs-selftest.txt'
+          if (Test-Path $details) {
+            Write-Host 'SELFTEST FAILURE DETAILS:'
+            Get-Content $details -Raw | Write-Host
+          } else {
+            Write-Host "No self-test detail file found in $env:TEMP"
           }
+          if ($code -ne 0) { throw "FileLabs self-tests failed with exit code $code" }
 
       - name: Upload build output
         uses: actions/upload-artifact@v4
