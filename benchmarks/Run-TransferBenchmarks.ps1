@@ -4,10 +4,14 @@ param(
  [string]$DestinationRoot=(Join-Path $env:RUNNER_TEMP 'FileLabs-Bench-Destination'),
  [string]$OutputDirectory=(Join-Path $PWD 'benchmark-results'),
  [int]$SmallFileCount=2000,[int]$LargeFileMiB=256,[int]$MixedFileCount=200,
- [int]$Repeats=2,[int[]]$Concurrency=@(1,2,4,8)
+ [int]$Repeats=2,[int[]]$Concurrency=@(1,2,4,8),[switch]$KeepTestData
 )
 $ErrorActionPreference='Stop'
 New-Item -ItemType Directory -Force -Path $SourceRoot,$DestinationRoot,$OutputDirectory | Out-Null
+$runId=Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+$SourceRoot=Join-Path $SourceRoot "FileLabs-Benchmark-$runId-Source"
+$DestinationRoot=Join-Path $DestinationRoot "FileLabs-Benchmark-$runId-Destination"
+New-Item -ItemType Directory -Force -Path $SourceRoot,$DestinationRoot | Out-Null
 $native=@'
 using System;
 using System.ComponentModel;
@@ -70,3 +74,6 @@ $rows | Export-Csv -NoTypeInformation -Encoding utf8 -Path $csv
 $summary=[ordered]@{GeneratedUtc=[DateTime]::UtcNow.ToString('o');Machine=$env:COMPUTERNAME;Processor=$cpu;LogicalProcessors=[Environment]::ProcessorCount;MemoryGiB=[Math]::Round($os.TotalVisibleMemorySize/1MB,1);OS=$os.Caption;SourceRoot=$SourceRoot;DestinationRoot=$DestinationRoot;Note='Hosted runner storage is virtualised. Results are not physical HDD or independent NAS measurements. CopyFileExW; validation checks file count and lengths, not full hashes.';Results=@($rows)}
 $summary | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 $json
 $rows | Format-Table Profile,Workers,Repeat,Files,MiBPerSecond,FilesPerSecond,Seconds -AutoSize
+if(-not $KeepTestData) {
+ Remove-Item -LiteralPath $SourceRoot,$DestinationRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
