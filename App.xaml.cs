@@ -907,6 +907,20 @@ public partial class App : Application
             Check(checkedFolder.Changed == 1 && checkedFolder.Missing == 1 && checkedFolder.ExtraFiles.SequenceEqual(new[] { "extra.txt" })
                   && !checkedFolder.Passed, "manifest: changed, missing and extra files are distinguished");
 
+            var reportHtml = Path.Combine(root, "transfer-report.html");
+            var reportJson = Path.Combine(root, "transfer-report.json");
+            var transferReport = new TransferReport(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
+                DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow, "Copy", integrity, "SHA-256", "VERIFIED", 1, 0, 0,
+                new List<TransferFileRecord> { new("one.txt", one, Path.Combine(integrity, "one.txt"), 12, DateTime.UtcNow, "MATCH", "abc123", "abc123") },
+                new List<string>());
+            VerificationService.WriteTransferReport(transferReport, reportHtml, reportJson);
+            Check(File.Exists(reportHtml) && File.Exists(reportJson)
+                  && File.ReadAllText(reportHtml).Contains("Source digest")
+                  && File.ReadAllText(reportJson).Contains("DestinationPath"), "transfer reports: HTML and JSON include file details");
+            var folderReport = Path.Combine(root, "folder-report.html");
+            VerificationService.WriteFolderReport(checkedFolder, folderReport);
+            Check(File.Exists(folderReport) && File.ReadAllText(folderReport).Contains("NOT VERIFIED"), "folder report: records failed verification outcome");
+
             Console.WriteLine("selftest: all passed");
             return 0;
         }
