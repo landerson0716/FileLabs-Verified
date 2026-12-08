@@ -91,6 +91,13 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Contains("--register-explorer") || e.Args.Contains("--unregister-explorer"))
+        {
+            try { ExplorerIntegration.SetRegistered(e.Args.Contains("--register-explorer")); Shutdown(0); }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException) { Shutdown(1); }
+            return;
+        }
+
         // Called by the installer / uninstaller: same code path as the switch in Settings.
         if (e.Args.Contains("--set-default") || e.Args.Contains("--unset-default"))
         {
@@ -141,6 +148,13 @@ public partial class App : Application
         var window = new MainWindow(); // opened here, not via StartupUri, so --agent etc. never build it
         if (hidden) window.PrepareHiddenStart();
         window.Show();
+        if (e.Args.Any(a => a.StartsWith("--explorer-")))
+        {
+            int marker = Array.FindIndex(e.Args, a => a.StartsWith("--explorer-"));
+            string action = e.Args[marker]["--explorer-".Length..];
+            string[] paths = e.Args.Skip(marker + 1).Where(a => File.Exists(a) || Directory.Exists(a)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            Dispatcher.BeginInvoke(() => window.RunExplorerCommand(action, paths));
+        }
     }
 
     Mutex instance;
