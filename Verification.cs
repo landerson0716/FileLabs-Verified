@@ -4,6 +4,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Net;
+using System.Windows;
+using System.Windows.Controls;
 
 namespace FileExplorer;
 
