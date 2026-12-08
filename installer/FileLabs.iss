@@ -71,6 +71,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Filename: "{app}\{#AppExe}"; Parameters: "--installed"; Flags: runhidden waituntilterminated runasoriginaluser
 ; The app writes the keys itself (same code as the Settings switch), pointing at the installed exe.
 Filename: "{app}\{#AppExe}"; Parameters: "--set-default"; StatusMsg: "Setting File Labs as the default file manager..."; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: defaultfm
+; Register reversible, per-user Explorer verbs for FileLabs copy, move and hash actions.
+Filename: "{app}\{#AppExe}"; Parameters: "--register-explorer"; Flags: runhidden waituntilterminated runasoriginaluser
 ; An update closes every File Labs process, the Win+E agent included: bring it back if it was on.
 Filename: "{app}\{#AppExe}"; Parameters: "--agent"; Flags: nowait runhidden runasoriginaluser; Check: AgentWanted
 ; A silent install is File Labs updating itself (Updater.cs): start it again, as the user, not elevated.
@@ -84,6 +86,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [UninstallRun]
 ; Hand folders back to File Explorer before the exe the keys point at disappears.
 Filename: "{app}\{#AppExe}"; Parameters: "--unset-default"; Flags: runhidden waituntilterminated; RunOnceId: "UnsetDefault"
+; Remove only the FileLabs-owned per-user Explorer verbs.
+Filename: "{app}\{#AppExe}"; Parameters: "--unregister-explorer"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterExplorer"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{userappdata}\ProtagonistLabs\{#AppName}"
