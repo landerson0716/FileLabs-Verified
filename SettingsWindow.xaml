@@ -269,7 +269,7 @@
                   <CheckBox x:Name="VerifyBox" Content="Verify copies after transfer" Click="Verify_Click"/>
                   <StackPanel Orientation="Horizontal" Margin="22,6,0,0">
                     <TextBlock Text="Hash algorithm" VerticalAlignment="Center"/>
-                    <ComboBox x:Name="VerifyAlgorithmBox" Width="130" Margin="10,0,0,0" SelectionChanged="VerifyAlgorithm_Changed">
+                    <ComboBox x:Name="TransferHashAlgorithmBox" Width="130" Margin="10,0,0,0" SelectionChanged="VerifyAlgorithm_Changed">
                       <ComboBoxItem Content="xxHash3"/>
                       <ComboBoxItem Content="SHA-256"/>
                       <ComboBoxItem Content="SHA-512"/>
