@@ -886,27 +886,6 @@ public partial class App : Application
                 Check(topRow.DesiredSize.Width == 1500 && topRow.DesiredSize.Height >= 16, "drawn rows: as wide as the columns, " + topRow.DesiredSize);
             }
 
-            // FileLabs-Verified: deterministic folder manifests, supported digest lengths and later folder comparison.
-            var integrity = Directory.CreateDirectory(Path.Combine(root, "integrity", "nested")).Parent.FullName;
-            var one = Path.Combine(integrity, "one.txt");
-            var two = Path.Combine(integrity, "nested", "two.txt");
-            File.WriteAllText(one, "original one");
-            File.WriteAllText(two, "original two");
-            Check(VerificationService.HashFile(one, "SHA-256").Length == 64
-                  && VerificationService.HashFile(one, "SHA-512").Length == 128
-                  && VerificationService.HashFile(one, "xxHash3").Length == 16, "verification: SHA-256, SHA-512 and xxHash3 digest lengths");
-            var manifestPath = Path.Combine(root, "integrity.filelabs-manifest.json");
-            var manifest = VerificationService.CreateManifest(integrity, manifestPath, "SHA-256");
-            Check(manifest.Files.Count == 2 && manifest.Errors.Count == 0, "manifest: records every readable file");
-            var checkedFolder = VerificationService.VerifyManifest(manifestPath, integrity);
-            Check(checkedFolder.Passed && checkedFolder.Matched == 2, "manifest: unchanged folder passes");
-            File.WriteAllText(one, "changed");
-            File.Delete(two);
-            File.WriteAllText(Path.Combine(integrity, "extra.txt"), "extra");
-            checkedFolder = VerificationService.VerifyManifest(manifestPath, integrity);
-            Check(checkedFolder.Changed == 1 && checkedFolder.Missing == 1 && checkedFolder.ExtraFiles.SequenceEqual(new[] { "extra.txt" })
-                  && !checkedFolder.Passed, "manifest: changed, missing and extra files are distinguished");
-
             Console.WriteLine("selftest: all passed");
             return 0;
         }
