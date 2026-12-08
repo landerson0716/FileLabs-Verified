@@ -907,6 +907,14 @@ public partial class App : Application
             Check(checkedFolder.Changed == 1 && checkedFolder.Missing == 1 && checkedFolder.ExtraFiles.SequenceEqual(new[] { "extra.txt" })
                   && !checkedFolder.Passed, "manifest: changed, missing and extra files are distinguished");
 
+            var unsafeManifestPath = Path.Combine(root, "unsafe.filelabs-manifest.json");
+            var unsafeManifest = new FolderManifest(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
+                DateTime.UtcNow, integrity, "SHA-256",
+                new List<ManifestEntry> { new("../outside.txt", 1, "SHA-256", "00", DateTime.UtcNow) }, new List<string>());
+            VerificationService.WriteJsonAtomic(unsafeManifestPath, unsafeManifest);
+            var unsafeResult = VerificationService.VerifyManifest(unsafeManifestPath, integrity);
+            Check(unsafeResult.Unreadable == 1 && !unsafeResult.Passed, "manifest: path traversal is rejected");
+
             var reportHtml = Path.Combine(root, "transfer-report.html");
             var reportJson = Path.Combine(root, "transfer-report.json");
             var transferReport = new TransferReport(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
