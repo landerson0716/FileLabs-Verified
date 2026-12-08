@@ -42,7 +42,8 @@ public static class Settings
     public static double ImageBrightness;    // −100 (black) … 0 … +100 (white)
     public static double AccentStrength = 1.0; // how opaque the accent tints are, 1 = as designed
     public static bool InternalEditor = true; // Enter on a code/text file opens the F4 editor, not its app
-    public static bool Verify;               // xxHash3 check after copying
+    public static bool Verify;               // hash check after copying
+    public static string VerifyAlgorithm = "xxHash3"; // xxHash3, SHA-256 or SHA-512
     public static bool ParallelCopy = true;  // small files several at once on SSDs and network shares (Ferry.Fast)
     // Where copies and moves show: "button" (only the Transfers button lights up; it opens the window), "window" (the
     // window opens with each one, as 1.0.55 to 1.0.79), "bottom" (cards under the panes, as before 1.0.55)
@@ -157,6 +158,7 @@ public static class Settings
                 case "bgopacity" when double.TryParse(v, CultureInfo.InvariantCulture, out var bo) && double.IsFinite(bo): ImageOpacity = Math.Clamp(bo, 5, 100); break;
                 case "accentstrength" when double.TryParse(v, CultureInfo.InvariantCulture, out var ast) && double.IsFinite(ast): AccentStrength = Math.Clamp(ast, 0.3, 2.5); break;
                 case "verify": Verify = v == "1"; break;
+                case "verifyalgorithm" when v is "xxHash3" or "SHA-256" or "SHA-512": VerifyAlgorithm = v; break;
                 case "parallel": ParallelCopy = v != "0"; break;
                 case "transfers" when v is "button" or "window" or "bottom": TransfersShow = v; break;
                 case "transfersclose": CloseTransfersWhenDone = v != "0"; break;
@@ -242,6 +244,7 @@ public static class Settings
             $"bgbright={ImageBrightness.ToString(CultureInfo.InvariantCulture)}",
             $"accentstrength={AccentStrength.ToString(CultureInfo.InvariantCulture)}",
             $"verify={(Verify ? 1 : 0)}",
+            $"verifyalgorithm={VerifyAlgorithm}",
             $"parallel={(ParallelCopy ? 1 : 0)}",
             $"transfers={TransfersShow}",
             $"transfersclose={(CloseTransfersWhenDone ? 1 : 0)}",
