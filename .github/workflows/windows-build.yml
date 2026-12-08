@@ -80,6 +80,12 @@ jobs:
       - name: Publish self-contained Windows x64
         run: dotnet publish FileExplorer.csproj --configuration Release --runtime win-x64 --self-contained true --output dist/app --no-restore
 
+      - name: Run application self-tests
+        shell: pwsh
+        run: |
+          & dist/app/FileLabs.exe --selftest
+          if ($LASTEXITCODE -ne 0) { throw "FileLabs self-tests failed with exit code $LASTEXITCODE" }
+
       - name: Upload build output
         uses: actions/upload-artifact@v4
         with:
