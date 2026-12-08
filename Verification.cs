@@ -46,7 +46,7 @@ public static class VerificationService
 
     static byte[] HashXx(Stream input)
     {
-        using var hash = new XxHash3();
+        var hash = new XxHash3();
         var buffer = new byte[1024 * 1024];
         int read;
         while ((read = input.Read(buffer, 0, buffer.Length)) > 0) hash.Append(buffer.AsSpan(0, read));
@@ -94,7 +94,7 @@ public static class VerificationService
             ?? throw new InvalidDataException("The manifest is empty or invalid.");
         if (manifest.FormatVersion != 1) throw new InvalidDataException("This manifest format version is not supported.");
         root = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        string rootPrefix = Path.EndsInDirectorySeparatorChar(root) ? root : root + Path.DirectorySeparatorChar;
+        string rootPrefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
         var checks = new List<FileCheck>();
         var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in manifest.Files)
