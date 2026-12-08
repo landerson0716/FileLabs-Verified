@@ -79,14 +79,14 @@ jobs:
       - name: Run application self-tests
         shell: pwsh
         run: |
-          $process = Start-Process -FilePath (Join-Path $PWD 'dist/app/FileLabs.exe') -ArgumentList '--selftest' -Wait -PassThru
+          $process = Start-Process -FilePath (Join-Path $PWD 'dist/app/FileLabs.exe') -ArgumentList '--integrity-selftest' -Wait -PassThru
           $code = $process.ExitCode
-          $details = Join-Path ([System.IO.Path]::GetTempPath()) 'filelabs-selftest.txt'
+          $details = Join-Path ([System.IO.Path]::GetTempPath()) 'filelabs-integrity-selftest.txt'
           if ($code -ne 0) {
             if (Test-Path $details) { Get-Content $details -Raw | Write-Host }
-            throw "FileLabs verification self-tests failed with exit code $code"
+            throw "FileLabs integrity self-tests failed with exit code $code"
           }
-          Write-Host 'FileLabs self-tests passed.'
+          Write-Host 'FileLabs integrity self-tests passed.'
 
       - name: Upload build output
         uses: actions/upload-artifact@v4
