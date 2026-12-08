@@ -55,7 +55,6 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => { ApplyAcrylic(this); WatchShellChanges(); };
         Loaded += (_, _) => { Themes.Strip(CaptionButtons); CaptionLook(); SidebarInk(); };
         StartUpdateChecks();
-        Motion.Nudge(PizzaButton, this);
 
         foreach (var p in new[] { Left, Right })
         {
@@ -580,7 +579,6 @@ public partial class MainWindow : Window
         verificationWindow.Closed += (_, _) => verificationWindow = null;
         verificationWindow.Show();
     }
-    void Pizza_Click(object s, RoutedEventArgs e) => Process.Start(new ProcessStartInfo("https://buymeacoffee.com/protagonistlabs") { UseShellExecute = true });
 
     HelpWindow helpWindow;
     void OpenHelp()
