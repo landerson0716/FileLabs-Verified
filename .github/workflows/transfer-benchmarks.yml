@@ -1,0 +1,44 @@
+name: File Labs transfer benchmarks
+
+on:
+  workflow_dispatch:
+    inputs:
+      repeats:
+        description: Number of repeat runs per workload/concurrency
+        required: false
+        default: "2"
+        type: string
+      concurrency:
+        description: Comma-separated worker counts
+        required: false
+        default: "1,2,4,8"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Record runner details
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors | Format-List
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption,TotalVisibleMemorySize | Format-List
+          Get-Volume | Select-Object DriveLetter,FileSystem,DriveType,Size,SizeRemaining | Format-Table -AutoSize
+      - name: Run transfer benchmark
+        shell: pwsh
+        run: |
+          $workers = "${{ inputs.concurrency }}".Split(',') | ForEach-Object { [int]$_.Trim() }
+          ./benchmarks/Run-TransferBenchmarks.ps1 -Repeats ([int]"${{ inputs.repeats }}") -Concurrency $workers
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: FileLabs-transfer-benchmark-${{ github.run_number }}
+          path: benchmark-results/*
+          if-no-files-found: error
+          retention-days: 30
