@@ -498,7 +498,7 @@ public static class Ferry
 
     static string Digest(Job job, string path)
     {
-        using var xx = job.VerifyAlgorithm == "xxHash3" ? new System.IO.Hashing.XxHash3() : null;
+        var xx = job.VerifyAlgorithm == "xxHash3" ? new System.IO.Hashing.XxHash3() : null;
         using var crypto = job.VerifyAlgorithm == "SHA-256" ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256)
             : job.VerifyAlgorithm == "SHA-512" ? IncrementalHash.CreateHash(HashAlgorithmName.SHA512) : null;
         var buffer = new byte[1024 * 1024];
