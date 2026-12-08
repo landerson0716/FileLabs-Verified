@@ -365,6 +365,9 @@ public static class Ferry
                     Interlocked.Add(ref job.DoneFiles, holds.Files);
                     Interlocked.Add(ref job.DoneBytes, holds.Bytes);
                     job.Arrived(s, target, moved: true);
+                    string sourcePrefix = s.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                    foreach (var file in plan.Files.Where(f => f.Source.StartsWith(sourcePrefix, StringComparison.OrdinalIgnoreCase) || f.Source.Equals(s, StringComparison.OrdinalIgnoreCase)))
+                        job.ReportFiles.Enqueue(new TransferFileRecord(file.Relative, file.Source, Path.Combine(job.Destination, file.Relative), file.Size, DateTime.MinValue, "MOVED_NO_HASH"));
                 }
                 else { job.Errors.Enqueue($"{name}: {LastError()}"); Interlocked.Add(ref job.FailedFiles, holds.Files); }
             }
@@ -426,7 +429,7 @@ public static class Ferry
                 Interlocked.Increment(ref job.DoneFiles);
                 if (!sameDiskMove) lock (copied) copied.Add((e.Source, w.Target, e.Size, e.Relative));
                 if (!w.Overwrite) job.Arrived(e.Source, w.Target, sameDiskMove);
-                job.ReportFiles.Enqueue(new TransferFileRecord(e.Relative, e.Source, w.Target, e.Size, File.GetLastWriteTimeUtc(e.Source), sameDiskMove ? "MOVED_NO_HASH" : "COPIED"));
+                job.ReportFiles.Enqueue(new TransferFileRecord(e.Relative, e.Source, w.Target, e.Size, sameDiskMove ? DateTime.MinValue : File.GetLastWriteTimeUtc(e.Source), sameDiskMove ? "MOVED_NO_HASH" : "COPIED"));
             }
             else { job.Errors.Enqueue($"{e.Relative}: {error}"); Interlocked.Increment(ref job.FailedFiles); } // one bad file doesn't stop the other thousand
         }
@@ -495,7 +498,7 @@ public static class Ferry
 
     static string Digest(Job job, string path)
     {
-        var xx = job.VerifyAlgorithm == "xxHash3" ? new System.IO.Hashing.XxHash3() : null;
+        using var xx = job.VerifyAlgorithm == "xxHash3" ? new System.IO.Hashing.XxHash3() : null;
         using var crypto = job.VerifyAlgorithm == "SHA-256" ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256)
             : job.VerifyAlgorithm == "SHA-512" ? IncrementalHash.CreateHash(HashAlgorithmName.SHA512) : null;
         var buffer = new byte[1024 * 1024];
