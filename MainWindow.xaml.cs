@@ -1208,6 +1208,39 @@ public partial class MainWindow : Window
     /// folder, say) is confirmed first, naming where it all goes. Off where gathering is the point (Drop bin, Undo).
     /// `names`: the exact name each source gets there (Undo, putting back names changed by Keep both). `journal`: Ferry
     /// writes down each arrival as it happens, for Undo after a crash (FileOps.ReadJournal); off for Undo's own moves.
+    internal void RunExplorerCommand(string action, string[] paths)
+    {
+        if (paths.Length == 0) { Close(); return; }
+        if (action == "hash")
+        {
+            string[] files = paths.Where(File.Exists).ToArray();
+            if (files.Length == 0) { MessageBox.Show(this, "Select one or more files to calculate hashes.", "FileLabs", MessageBoxButton.OK, MessageBoxImage.Information); Close(); return; }
+            var menu = new ContextMenu();
+            foreach (var algorithm in HashingWindow.Algorithms)
+            {
+                string chosen = algorithm;
+                var item = new MenuItem { Header = chosen };
+                item.Click += (_, _) => new HashingWindow(this, files, chosen).Show();
+                menu.Items.Add(item);
+            }
+            menu.PlacementTarget = this;
+            menu.IsOpen = true;
+            return;
+        }
+        if (action is not ("copy" or "move")) { Close(); return; }
+        using var picker = new System.Windows.Forms.FolderBrowserDialog
+        {
+            Description = action == "copy" ? "Choose where FileLabs should copy the selected items" : "Choose where FileLabs should move the selected items",
+            UseDescriptionForTitle = true,
+            ShowNewFolderButton = true
+        };
+        if (picker.ShowDialog() != System.Windows.Forms.DialogResult.OK) { Close(); return; }
+        var job = Submit(paths.ToList(), picker.SelectedPath, action == "move");
+        if (job == null && IsVisible) Status.Text = "Transfer handed to Windows or cancelled";
+        if (Settings.TransfersShow == "window") ShowTransfers(activate: true);
+        Activate();
+    }
+
     internal Job Submit(List<string> sources, string dest, bool move, bool ask = true, IReadOnlyDictionary<string, string> names = null, bool journal = true)
     {
         if (sources.Count == 0 || PaneView.IsVirtual(dest)) return null; // nothing goes "into" This PC, nor into an archive this way (AddToArchive)
