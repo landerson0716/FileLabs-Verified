@@ -1211,20 +1211,16 @@ public partial class MainWindow : Window
     internal void RunExplorerCommand(string action, string[] paths)
     {
         if (paths.Length == 0) { Close(); return; }
-        if (action == "hash")
+        if (action.StartsWith("hash|", StringComparison.Ordinal))
         {
             string[] files = paths.Where(File.Exists).ToArray();
-            if (files.Length == 0) { MessageBox.Show(this, "Select one or more files to calculate hashes.", "FileLabs", MessageBoxButton.OK, MessageBoxImage.Information); Close(); return; }
-            var menu = new ContextMenu();
-            foreach (var algorithm in HashingWindow.Algorithms)
+            string algorithm = action["hash|".Length..];
+            if (files.Length == 0 || !HashingWindow.Algorithms.Contains(algorithm))
             {
-                string chosen = algorithm;
-                var item = new MenuItem { Header = chosen };
-                item.Click += (_, _) => new HashingWindow(this, files, chosen).Show();
-                menu.Items.Add(item);
+                MessageBox.Show(this, "Select one or more files and a supported hash algorithm.", "FileLabs", MessageBoxButton.OK, MessageBoxImage.Information);
+                Close(); return;
             }
-            menu.PlacementTarget = this;
-            menu.IsOpen = true;
+            new HashingWindow(this, files, algorithm).Show();
             return;
         }
         if (action is not ("copy" or "move")) { Close(); return; }
