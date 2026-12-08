@@ -112,6 +112,16 @@ public static class VerificationService
                 continue;
             }
             expected.Add(entry.Path.Replace('\\', '/'));
+            if (entry.Algorithm is not ("xxHash3" or "SHA-256" or "SHA-512"))
+            {
+                checks.Add(new(entry.Path, "UNREADABLE", entry.Length, -1, entry.Digest, "", "Unsupported hash algorithm in manifest"));
+                continue;
+            }
+            if (HasReparsePoint(root, candidate))
+            {
+                checks.Add(new(entry.Path, "UNREADABLE", entry.Length, -1, entry.Digest, "", "Path crosses a symbolic link or junction; refused"));
+                continue;
+            }
             if (!File.Exists(candidate))
             {
                 checks.Add(new(entry.Path, "MISSING", entry.Length, -1, entry.Digest, "", "File is missing"));
@@ -129,13 +139,13 @@ public static class VerificationService
                     checks.Add(new(entry.Path, "CHANGED", entry.Length, length, entry.Digest, actual, "Size or digest differs"));
                 else checks.Add(new(entry.Path, "MATCH", entry.Length, length, entry.Digest, actual, "Byte-for-byte match"));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
                 checks.Add(new(entry.Path, "UNREADABLE", entry.Length, -1, entry.Digest, "", ex.Message));
             }
         }
         var extras = new List<string>();
-        var errors = new List<string>();
+        var errors = manifest.Errors?.ToList() ?? new List<string>();
         try
         {
             foreach (var path in Directory.EnumerateFiles(root, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
@@ -187,6 +197,20 @@ public static class VerificationService
         html.Append("</table><p>Matching hashes demonstrate byte-for-byte agreement with this manifest. They do not establish the provenance or authenticity of the manifest itself.</p></body></html>");
         File.WriteAllText(outputPath, html.ToString(), Encoding.UTF8);
         return outputPath;
+    }
+
+    static bool HasReparsePoint(string root, string candidate)
+    {
+        string current = Path.GetDirectoryName(candidate) ?? root;
+        while (!string.Equals(current, root, StringComparison.OrdinalIgnoreCase))
+        {
+            if (File.Exists(current) || Directory.Exists(current))
+                if (File.GetAttributes(current).HasFlag(FileAttributes.ReparsePoint)) return true;
+            string parent = Path.GetDirectoryName(current);
+            if (string.IsNullOrEmpty(parent) || parent == current) break;
+            current = parent;
+        }
+        return File.Exists(candidate) && File.GetAttributes(candidate).HasFlag(FileAttributes.ReparsePoint);
     }
 
     static string NormalizeRoot(string path)
