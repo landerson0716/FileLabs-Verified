@@ -1,0 +1,39 @@
+name: Windows build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore FileExplorer.csproj
+
+      - name: Build
+        run: dotnet build FileExplorer.csproj --configuration Release --no-restore
+
+      - name: Publish self-contained Windows x64
+        run: dotnet publish FileExplorer.csproj --configuration Release --runtime win-x64 --self-contained true --output dist/app --no-restore
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: FileLabs-Verified-win-x64
+          path: dist/app/
+          if-no-files-found: error
