@@ -105,15 +105,15 @@ public sealed class HashingWindow : Window
         };
         if (dialog.ShowDialog(this) != true) return;
         var html = new StringBuilder();
-        html.Append("<!doctype html><html><head><meta charset=\\"utf-8\\"><title>FileLabs hash report</title><style>")
+        html.Append("<!doctype html><html><head><meta charset=\"utf-8\"><title>FileLabs hash report</title><style>")
             .Append("body{font:14px Segoe UI,Arial;margin:32px;color:#20242b}table{border-collapse:collapse;width:100%;margin-top:20px}th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ok{color:#087443}.bad{color:#b42318}")
             .Append("</style></head><body><h1>FileLabs hash report</h1><p>Algorithm: ").Append(WebUtility.HtmlEncode(algorithm))
             .Append("<br>Created: ").Append(DateTime.Now.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture))
             .Append("<br>Files selected: ").Append(paths.Length).Append("</p><table><tr><th>File</th><th>Size</th><th>Hash</th><th>Result</th></tr>");
         foreach (var r in rows)
             html.Append("<tr><td>").Append(WebUtility.HtmlEncode(r.File)).Append("</td><td>").Append(WebUtility.HtmlEncode(r.Size))
-                .Append("</td><td>").Append(WebUtility.HtmlEncode(r.Hash)).Append("</td><td class=\\"")
-                .Append(r.Result == "Complete" ? "ok" : "bad").Append("\\">").Append(WebUtility.HtmlEncode(r.Result)).Append("</td></tr>");
+                .Append("</td><td>").Append(WebUtility.HtmlEncode(r.Hash)).Append("</td><td class=\"")
+                .Append(r.Result == "Complete" ? "ok" : "bad").Append("\">").Append(WebUtility.HtmlEncode(r.Result)).Append("</td></tr>");
         html.Append("</table></body></html>");
         File.WriteAllText(dialog.FileName, html.ToString(), Encoding.UTF8);
         status.Text = "HTML report saved: " + dialog.FileName;
