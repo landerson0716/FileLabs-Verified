@@ -55,12 +55,13 @@ public static class VerificationService
 
     public static FolderManifest CreateManifest(string root, string outputPath, string algorithm, CancellationToken token = default)
     {
-        root = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        root = NormalizeRoot(root);
         var entries = new List<ManifestEntry>();
         var errors = new List<string>();
         foreach (var path in Directory.EnumerateFiles(root, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
         {
             token.ThrowIfCancellationRequested();
+            if (Path.GetFullPath(path).Equals(Path.GetFullPath(outputPath), StringComparison.OrdinalIgnoreCase) || path.Equals(outputPath + ".tmp", StringComparison.OrdinalIgnoreCase)) continue;
             var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
             try
             {
@@ -93,7 +94,7 @@ public static class VerificationService
             ?? throw new InvalidDataException("The manifest is empty or invalid.");
         if (manifest.FormatVersion != 1) throw new InvalidDataException("This manifest format version is not supported.");
         root = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        string rootPrefix = root + Path.DirectorySeparatorChar;
+        string rootPrefix = Path.EndsInDirectorySeparatorChar(root) ? root : root + Path.DirectorySeparatorChar;
         var checks = new List<FileCheck>();
         var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in manifest.Files)
@@ -186,6 +187,13 @@ public static class VerificationService
         html.Append("</table><p>Matching hashes demonstrate byte-for-byte agreement with this manifest. They do not establish the provenance or authenticity of the manifest itself.</p></body></html>");
         File.WriteAllText(outputPath, html.ToString(), Encoding.UTF8);
         return outputPath;
+    }
+
+    static string NormalizeRoot(string path)
+    {
+        string full = Path.GetFullPath(path);
+        string drive = Path.GetPathRoot(full) ?? "";
+        return full.Equals(drive, StringComparison.OrdinalIgnoreCase) ? full : full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
     }
 
     public static void WriteJsonAtomic<T>(string path, T value)
