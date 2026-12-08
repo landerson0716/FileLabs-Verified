@@ -84,7 +84,10 @@ jobs:
         shell: pwsh
         run: |
           & dist/app/FileLabs.exe --selftest
-          if ($LASTEXITCODE -ne 0) { throw "FileLabs self-tests failed with exit code $LASTEXITCODE" }
+          if ($LASTEXITCODE -ne 0) {
+            if (Test-Path "$env:TEMP\filelabs-selftest.txt") { Get-Content "$env:TEMP\filelabs-selftest.txt" }
+            throw "FileLabs self-tests failed with exit code $LASTEXITCODE"
+          }
 
       - name: Upload build output
         uses: actions/upload-artifact@v4
