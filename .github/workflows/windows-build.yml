@@ -35,24 +35,20 @@ jobs:
           $source = Join-Path $extract 'file-labs-main'
           if (-not (Test-Path $source)) { throw 'Upstream source archive did not extract as expected.' }
 
-          Get-ChildItem -LiteralPath $source -File | Where-Object {
-            $_.Name -notin @('README.md', 'LICENSE', '.gitignore')
-          } | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination $env:GITHUB_WORKSPACE -Force
-          }
-
           foreach ($directory in @('Editor', 'banners', 'installer')) {
             $from = Join-Path $source $directory
-            if (Test-Path $from) {
-              $to = Join-Path $env:GITHUB_WORKSPACE $directory
-              if (Test-Path $to) { Remove-Item -LiteralPath $to -Recurse -Force }
+            $to = Join-Path $env:GITHUB_WORKSPACE $directory
+            if ((Test-Path $from) -and -not (Test-Path $to)) {
               Copy-Item -LiteralPath $from -Destination $to -Recurse -Force
             }
           }
 
-          $gitattributes = Join-Path $source '.gitattributes'
-          if (Test-Path $gitattributes) {
-            Copy-Item -LiteralPath $gitattributes -Destination (Join-Path $env:GITHUB_WORKSPACE '.gitattributes') -Force
+          foreach ($file in @('app.ico', '.gitattributes')) {
+            $from = Join-Path $source $file
+            $to = Join-Path $env:GITHUB_WORKSPACE $file
+            if ((Test-Path $from) -and -not (Test-Path $to)) {
+              Copy-Item -LiteralPath $from -Destination $to -Force
+            }
           }
 
           git config user.name 'github-actions[bot]'
