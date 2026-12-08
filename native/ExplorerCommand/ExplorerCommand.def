@@ -1,0 +1,4 @@
+LIBRARY ExplorerCommand
+EXPORTS
+    DllGetClassObject=FileLabsGetClassObject
+    DllCanUnloadNow=FileLabsCanUnloadNow
