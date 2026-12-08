@@ -49,7 +49,7 @@ public partial class SettingsWindow : Window
         DotsHiddenBox.IsChecked = Settings.DotsHidden;
         ShortcutFoldersBox.IsChecked = Settings.ShortcutsWithFolders;
         VerifyBox.IsChecked = Settings.Verify;
-        VerifyAlgorithmBox.SelectedItem = VerifyAlgorithmBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Content == Settings.VerifyAlgorithm);
+        TransferHashAlgorithmBox.SelectedItem = TransferHashAlgorithmBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Content == Settings.VerifyAlgorithm);
         ParallelBox.IsChecked = Settings.ParallelCopy;
         CloseTransfersBox.IsChecked = Settings.CloseTransfersWhenDone;
         F5CopiesBox.IsChecked = Settings.F5Copies;
@@ -591,9 +591,9 @@ public partial class SettingsWindow : Window
     void DeleteSound_Click(object s, RoutedEventArgs e) { Settings.DeleteSound = DeleteSoundBox.IsChecked == true; Settings.Save(); }
     void MissingApps_Click(object s, RoutedEventArgs e) { Settings.MissingApps = MissingAppsBox.IsChecked == true; Settings.Save(); }
     void Verify_Click(object s, RoutedEventArgs e) { Settings.Verify = VerifyBox.IsChecked == true; Settings.Save(); }
-    void VerifyAlgorithm_Changed(object s, System.Windows.Controls.SelectionChangedEventArgs e)
+    void VerifyAlgorithm_Changed(object s, System.Windows.Controls.System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (VerifyAlgorithmBox?.SelectedItem is ComboBoxItem item && item.Content is string value && (value == "xxHash3" || value == "SHA-256" || value == "SHA-512"))
+        if (TransferHashAlgorithmBox?.SelectedItem is ComboBoxItem item && item.Content is string value && (value == "xxHash3" || value == "SHA-256" || value == "SHA-512"))
         {
             Settings.VerifyAlgorithm = value;
             Settings.Save();
