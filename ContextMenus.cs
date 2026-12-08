@@ -256,7 +256,17 @@ public partial class MainWindow
         if (one && DiskImageExt.Contains(ext)) m.Items.Add(Item("Mount", "", "", () => MountImage(first.Path)));
         AddShell(m, shell, "7-zip");
         AddShell(m, shell, "winrar");
-        if (one && !dir) m.Items.Add(Item("Checksum (SHA-256)", "", "", () => Checksum(first)));
+        if (sel.Any(x => !x.IsDir))
+        {
+            var hashMenu = Item("Calculate hashes", "", "", () => { });
+            var filesToHash = sel.Where(x => !x.IsDir).Select(x => x.Path).ToList();
+            foreach (var algorithm in HashingWindow.Algorithms)
+            {
+                var chosen = algorithm;
+                hashMenu.Items.Add(Item(chosen, "", "", () => new HashingWindow(this, filesToHash, chosen).Show()));
+            }
+            m.Items.Add(hashMenu);
+        }
         m.Items.Add(Item("Create shortcut", "", "", CreateShortcuts));
         m.Items.Add(new Separator());
         if (sel.Any(x => x.IsDir)) m.Items.Add(Item("Pin to Quick access", "", "Ctrl+D", PinSelected));
