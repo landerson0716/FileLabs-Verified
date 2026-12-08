@@ -58,7 +58,7 @@ public static class VerificationService
         root = NormalizeRoot(root);
         var entries = new List<ManifestEntry>();
         var errors = new List<string>();
-        foreach (var path in Directory.EnumerateFiles(root, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+        foreach (var path in EnumerateFiles(root, errors, token))
         {
             token.ThrowIfCancellationRequested();
             if (Path.GetFullPath(path).Equals(Path.GetFullPath(outputPath), StringComparison.OrdinalIgnoreCase) || path.Equals(outputPath + ".tmp", StringComparison.OrdinalIgnoreCase)) continue;
@@ -201,6 +201,7 @@ public static class VerificationService
 
     static bool HasReparsePoint(string root, string candidate)
     {
+        if (Directory.Exists(root) && File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint)) return true;
         string current = Path.GetDirectoryName(candidate) ?? root;
         while (!string.Equals(current, root, StringComparison.OrdinalIgnoreCase))
         {
@@ -211,6 +212,51 @@ public static class VerificationService
             current = parent;
         }
         return File.Exists(candidate) && File.GetAttributes(candidate).HasFlag(FileAttributes.ReparsePoint);
+    }
+
+    static List<string> EnumerateFiles(string root, List<string> errors, CancellationToken token)
+    {
+        var files = new List<string>();
+        var pending = new Stack<string>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            token.ThrowIfCancellationRequested();
+            string directory = pending.Pop();
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(directory))
+                {
+                    token.ThrowIfCancellationRequested();
+                    files.Add(file);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                errors.Add(Path.GetRelativePath(root, directory) + ": unable to enumerate files: " + ex.Message);
+            }
+            try
+            {
+                foreach (var child in Directory.EnumerateDirectories(directory))
+                {
+                    token.ThrowIfCancellationRequested();
+                    try
+                    {
+                        if (!File.GetAttributes(child).HasFlag(FileAttributes.ReparsePoint))
+                            pending.Push(child);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        errors.Add(Path.GetRelativePath(root, child) + ": unable to inspect directory: " + ex.Message);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                errors.Add(Path.GetRelativePath(root, directory) + ": unable to enumerate subfolders: " + ex.Message);
+            }
+        }
+        return files;
     }
 
     static string NormalizeRoot(string path)
