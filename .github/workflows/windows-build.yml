@@ -86,12 +86,12 @@ jobs:
           $ErrorActionPreference = 'Continue'
           & dist/app/FileLabs.exe --selftest
           $code = $LASTEXITCODE
-          $details = Join-Path $env:TEMP 'filelabs-selftest.txt'
+          $details = Join-Path ([System.IO.Path]::GetTempPath()) 'filelabs-selftest.txt'
           if (Test-Path $details) {
             Write-Host 'SELFTEST FAILURE DETAILS:'
             Get-Content $details -Raw | Write-Host
           } else {
-            Write-Host "No self-test detail file found in $env:TEMP"
+            Write-Host "No self-test detail file found at $details"
           }
           if ($code -ne 0) { throw "FileLabs self-tests failed with exit code $code" }
 
