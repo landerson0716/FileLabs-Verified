@@ -3,7 +3,6 @@
 #include <shobjidl.h>
 #include <shlwapi.h>
 #include <shellapi.h>
-#include <strsafe.h>
 #include <string>
 #include <vector>
 #include <atomic>
@@ -12,81 +11,111 @@
 #pragma comment(lib, "shlwapi.lib")
 #pragma comment(lib, "ole32.lib")
 
-// FileLabs modern Windows 11 Explorer commands. Keep menu-query methods cheap;
-// file operations are delegated to the out-of-process WPF application on Invoke.
 static HMODULE g_module;
 static std::atomic<long> g_objects{0};
 static const CLSID CLSID_Copy = {0x9f6b6e11,0x2a19,0x4b30,{0x9d,0x42,0x61,0x8b,0x71,0x31,0x20,0x01}};
 static const CLSID CLSID_Move = {0x9f6b6e12,0x2a19,0x4b30,{0x9d,0x42,0x61,0x8b,0x71,0x31,0x20,0x02}};
 static const CLSID CLSID_Hash = {0x9f6b6e13,0x2a19,0x4b30,{0x9d,0x42,0x61,0x8b,0x71,0x31,0x20,0x03}};
+static const wchar_t* HASHES[] = {L"CRC-32",L"CRC-64",L"XXH64",L"MD5",L"SHA-1",L"SHA-256",L"SHA-384",L"SHA-512",L"SHA3-256",L"xxHash3"};
 
 static std::wstring Quote(const std::wstring& s) {
-    std::wstring q=L"\"";
-    for (wchar_t c : s) { if (c==L'\"') q+=L"\\\""; else q+=c; }
-    return q+L"\"";
+    std::wstring q=L"\""; unsigned slashes=0;
+    for(wchar_t c:s) {
+        if(c==L'\\') { ++slashes; continue; }
+        if(c==L'"') { q.append(slashes*2+1,L'\\'); q+=L'"'; slashes=0; continue; }
+        q.append(slashes,L'\\'); slashes=0; q+=c;
+    }
+    q.append(slashes*2,L'\\'); q+=L'"'; return q;
 }
 static std::wstring AppPath() {
-    wchar_t path[32768]{};
-    GetModuleFileNameW(g_module,path,32768);
-    std::wstring p(path);
-    auto slash=p.find_last_of(L"\\/");
-    return slash==std::wstring::npos ? L"FileLabs.exe" : p.substr(0,slash+1)+L"FileLabs.exe";
+    wchar_t path[32768]{}; GetModuleFileNameW(g_module,path,32768);
+    std::wstring p(path); auto slash=p.find_last_of(L"\\/");
+    return slash==std::wstring::npos?L"FileLabs.exe":p.substr(0,slash+1)+L"FileLabs.exe";
 }
+
 class Command final : public IExplorerCommand {
-    std::atomic<ULONG> refs{1};
-    int action;
+    std::atomic<ULONG> refs{1}; int action; int algorithm;
 public:
-    explicit Command(int a):action(a){++g_objects;}
+    explicit Command(int a,int h=-1):action(a),algorithm(h){++g_objects;}
     ~Command(){--g_objects;}
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
-        if(!ppv) return E_POINTER; *ppv=nullptr;
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid,void**ppv) override {
+        if(!ppv)return E_POINTER; *ppv=nullptr;
         if(IsEqualIID(riid,IID_IUnknown)||IsEqualIID(riid,IID_IExplorerCommand)){*ppv=static_cast<IExplorerCommand*>(this);AddRef();return S_OK;}
         return E_NOINTERFACE;
     }
     ULONG STDMETHODCALLTYPE AddRef() override{return ++refs;}
     ULONG STDMETHODCALLTYPE Release() override{ULONG n=--refs;if(!n)delete this;return n;}
-    HRESULT STDMETHODCALLTYPE GetTitle(IShellItemArray*,PWSTR* title) override {
+    HRESULT STDMETHODCALLTYPE GetTitle(IShellItemArray*,PWSTR*title) override {
         if(!title)return E_POINTER;
-        return SHStrDupW(action==0?L"Copy with FileLabs":action==1?L"Move with FileLabs":L"Calculate hashes with FileLabs",title);
+        const wchar_t* t=action==0?L"Copy with FileLabs":action==1?L"Move with FileLabs":action==2?L"Calculate hashes with FileLabs":HASHES[algorithm];
+        return SHStrDupW(t,title);
     }
-    HRESULT STDMETHODCALLTYPE GetIcon(IShellItemArray*,PWSTR* icon) override {
-        if(!icon)return E_POINTER; *icon=nullptr; return E_NOTIMPL;
-    }
-    HRESULT STDMETHODCALLTYPE GetToolTip(IShellItemArray*,PWSTR* tip) override {if(tip)*tip=nullptr;return E_NOTIMPL;}
-    HRESULT STDMETHODCALLTYPE GetCanonicalName(GUID* guid) override {if(!guid)return E_POINTER;*guid=GUID_NULL;return S_OK;}
-    HRESULT STDMETHODCALLTYPE GetState(IShellItemArray*,BOOL,EXPCMDSTATE* state) override {if(!state)return E_POINTER;*state=ECS_ENABLED;return S_OK;}
-    HRESULT STDMETHODCALLTYPE GetFlags(EXPCMDFLAGS* flags) override {if(!flags)return E_POINTER;*flags=ECF_DEFAULT;return S_OK;}
-    HRESULT STDMETHODCALLTYPE EnumSubCommands(IEnumExplorerCommand** commands) override {if(!commands)return E_POINTER;*commands=nullptr;return E_NOTIMPL;}
-    HRESULT STDMETHODCALLTYPE Invoke(IShellItemArray* items,IBindCtx*) override {
+    HRESULT STDMETHODCALLTYPE GetIcon(IShellItemArray*,PWSTR*icon) override{if(!icon)return E_POINTER;*icon=nullptr;return E_NOTIMPL;}
+    HRESULT STDMETHODCALLTYPE GetToolTip(IShellItemArray*,PWSTR*tip) override{if(tip)*tip=nullptr;return E_NOTIMPL;}
+    HRESULT STDMETHODCALLTYPE GetCanonicalName(GUID*guid) override{if(!guid)return E_POINTER;*guid=GUID_NULL;return S_OK;}
+    HRESULT STDMETHODCALLTYPE GetState(IShellItemArray*,BOOL,EXPCMDSTATE*state) override{if(!state)return E_POINTER;*state=ECS_ENABLED;return S_OK;}
+    HRESULT STDMETHODCALLTYPE GetFlags(EXPCMDFLAGS*flags) override{if(!flags)return E_POINTER;*flags=action==2?ECF_HASSUBCOMMANDS:ECF_DEFAULT;return S_OK;}
+    HRESULT STDMETHODCALLTYPE EnumSubCommands(IEnumExplorerCommand**commands) override;
+    HRESULT STDMETHODCALLTYPE Invoke(IShellItemArray*items,IBindCtx*) override {
         if(!items)return E_INVALIDARG;
         DWORD count=0; HRESULT hr=items->GetCount(&count); if(FAILED(hr))return hr;
-        std::wstring args=action==0?L" --explorer-copy":action==1?L" --explorer-move":L" --explorer-hash \"SHA-256\"";
+        std::wstring args=action==0?L" --explorer-copy":action==1?L" --explorer-move":L" --explorer-hash "+Quote(HASHES[algorithm<0?5:algorithm]);
+        bool found=false;
         for(DWORD i=0;i<count;i++){
-            IShellItem* item=nullptr; if(FAILED(items->GetItemAt(i,&item)))continue;
+            IShellItem*item=nullptr; if(FAILED(items->GetItemAt(i,&item)))continue;
             PWSTR path=nullptr;
-            if(SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH,&path)) && path){args+=L" "+Quote(path);CoTaskMemFree(path);}
+            if(SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH,&path))&&path){args+=L" "+Quote(path);found=true;CoTaskMemFree(path);}
             item->Release();
         }
-        if(args.find(L" ",args.find(L"--explorer-"))==std::wstring::npos)return E_FAIL;
-        auto exe=AppPath();
-        SHELLEXECUTEINFOW sei{sizeof(sei)}; sei.fMask=SEE_MASK_FLAG_NO_UI; sei.lpVerb=L"open"; sei.lpFile=exe.c_str(); sei.lpParameters=args.c_str(); sei.nShow=SW_SHOWNORMAL;
+        if(!found)return E_FAIL;
+        auto exe=AppPath(); SHELLEXECUTEINFOW sei{sizeof(sei)};
+        sei.fMask=SEE_MASK_FLAG_NO_UI;sei.lpVerb=L"open";sei.lpFile=exe.c_str();sei.lpParameters=args.c_str();sei.nShow=SW_SHOWNORMAL;
         return ShellExecuteExW(&sei)?S_OK:HRESULT_FROM_WIN32(GetLastError());
     }
 };
+
+class CommandEnumerator final : public IEnumExplorerCommand {
+    std::atomic<ULONG> refs{1}; ULONG index=0; std::vector<IExplorerCommand*> items;
+public:
+    CommandEnumerator(){for(int i=0;i<10;i++){auto*c=new(std::nothrow)Command(3,i);if(c)items.push_back(c);}}
+    ~CommandEnumerator(){for(auto*p:items)p->Release();}
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid,void**ppv) override{if(!ppv)return E_POINTER;*ppv=nullptr;if(IsEqualIID(riid,IID_IUnknown)||IsEqualIID(riid,IID_IEnumExplorerCommand)){*ppv=this;AddRef();return S_OK;}return E_NOINTERFACE;}
+    ULONG STDMETHODCALLTYPE AddRef() override{return ++refs;}
+    ULONG STDMETHODCALLTYPE Release() override{ULONG n=--refs;if(!n)delete this;return n;}
+    HRESULT STDMETHODCALLTYPE Next(ULONG c,IExplorerCommand**out,ULONG*fetched) override{
+        if(!out)return E_POINTER; ULONG n=0;
+        while(n<c&&index<items.size()){out[n]=items[index++];out[n]->AddRef();++n;}
+        if(fetched)*fetched=n; else if(c!=1)return E_POINTER;
+        return n==c?S_OK:S_FALSE;
+    }
+    HRESULT STDMETHODCALLTYPE Skip(ULONG c) override{ULONG remain=(ULONG)items.size()-index;ULONG n=(c<remain?c:remain);index+=n;return n==c?S_OK:S_FALSE;}
+    HRESULT STDMETHODCALLTYPE Reset() override{index=0;return S_OK;}
+    HRESULT STDMETHODCALLTYPE Clone(IEnumExplorerCommand**out) override{
+        if(!out)return E_POINTER;auto*e=new(std::nothrow)CommandEnumerator();if(!e)return E_OUTOFMEMORY;e->index=index;*out=e;return S_OK;
+    }
+};
+HRESULT Command::EnumSubCommands(IEnumExplorerCommand**commands){
+    if(!commands)return E_POINTER;*commands=nullptr;if(action!=2)return E_NOTIMPL;
+    auto*e=new(std::nothrow)CommandEnumerator();if(!e)return E_OUTOFMEMORY;*commands=e;return S_OK;
+}
+
 class Factory final:public IClassFactory{
-    std::atomic<ULONG> refs{1}; int action;
+    std::atomic<ULONG> refs{1};int action;
 public:
     explicit Factory(int a):action(a){}
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid,void**ppv)override{if(!ppv)return E_POINTER;*ppv=nullptr;if(IsEqualIID(riid,IID_IUnknown)||IsEqualIID(riid,IID_IClassFactory)){*ppv=this;AddRef();return S_OK;}return E_NOINTERFACE;}
     ULONG STDMETHODCALLTYPE AddRef()override{return ++refs;}
     ULONG STDMETHODCALLTYPE Release()override{ULONG n=--refs;if(!n)delete this;return n;}
-    HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer,REFIID riid,void**ppv)override{if(outer)return CLASS_E_NOAGGREGATION;auto*c=new(std::nothrow)Command(action);if(!c)return E_OUTOFMEMORY;HRESULT hr=c->QueryInterface(riid,ppv);c->Release();return hr;}
+    HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown*outer,REFIID riid,void**ppv)override{if(outer)return CLASS_E_NOAGGREGATION;auto*c=new(std::nothrow)Command(action);if(!c)return E_OUTOFMEMORY;HRESULT hr=c->QueryInterface(riid,ppv);c->Release();return hr;}
     HRESULT STDMETHODCALLTYPE LockServer(BOOL)override{return S_OK;}
 };
-extern "C" HRESULT __declspec(dllexport) __stdcall DllGetClassObject(REFCLSID clsid,REFIID riid,void**ppv){
+
+// Export aliases are declared in the module-definition file to avoid colliding with
+// the Windows SDK's own declarations of these COM entry points.
+extern "C" HRESULT WINAPI FileLabsGetClassObject(REFCLSID clsid,REFIID riid,void**ppv){
     int action=IsEqualCLSID(clsid,CLSID_Copy)?0:IsEqualCLSID(clsid,CLSID_Move)?1:IsEqualCLSID(clsid,CLSID_Hash)?2:-1;
     if(action<0)return CLASS_E_CLASSNOTAVAILABLE;
     auto*f=new(std::nothrow)Factory(action);if(!f)return E_OUTOFMEMORY;HRESULT hr=f->QueryInterface(riid,ppv);f->Release();return hr;
 }
-extern "C" HRESULT __declspec(dllexport) __stdcall DllCanUnloadNow(){return g_objects.load()==0?S_OK:S_FALSE;}
+extern "C" HRESULT WINAPI FileLabsCanUnloadNow(){return g_objects.load()==0?S_OK:S_FALSE;}
 BOOL WINAPI DllMain(HINSTANCE h,DWORD reason,LPVOID){if(reason==DLL_PROCESS_ATTACH){g_module=h;DisableThreadLibraryCalls(h);}return TRUE;}
