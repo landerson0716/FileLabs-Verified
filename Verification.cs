@@ -226,7 +226,7 @@ public sealed class VerificationWindow : Window
         panel.Children.Add(row);
         var create = new Button { Content = "Create folder manifest…", Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 16, 0, 6), HorizontalAlignment = HorizontalAlignment.Left };
         create.Click += Create_Click; panel.Children.Add(create);
-        var verify = new Button { Content = "Verify folder against manifest…", Padding = new Thickness(12, 8), HorizontalAlignment = HorizontalAlignment.Left };
+        var verify = new Button { Content = "Verify folder against manifest…", Padding = new Thickness(12, 8, 12, 8), HorizontalAlignment = HorizontalAlignment.Left };
         verify.Click += Verify_Click; panel.Children.Add(verify);
         panel.Children.Add(status);
         Content = panel;
