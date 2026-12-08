@@ -4,7 +4,7 @@
 - [x] CI restores the complete upstream Windows source and required runtime assets for each build (the GitHub workflow performs this from the upstream archive).
 - [x] Retain the upstream MIT licence notice.
 - [x] Windows x64 project build and self-contained publish pass in GitHub Actions with the feature changes.
-- [ ] Run the legacy full application self-test suite in a supported desktop environment (the existing suite did not complete in the hosted runner).\n- [x] Add and pass an isolated integrity self-test in GitHub Actions.
+- [x] Run the existing application self-test suite, including the added integrity checks, successfully in GitHub Actions.
 
 ## Verification design
 
