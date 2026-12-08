@@ -591,7 +591,7 @@ public partial class SettingsWindow : Window
     void DeleteSound_Click(object s, RoutedEventArgs e) { Settings.DeleteSound = DeleteSoundBox.IsChecked == true; Settings.Save(); }
     void MissingApps_Click(object s, RoutedEventArgs e) { Settings.MissingApps = MissingAppsBox.IsChecked == true; Settings.Save(); }
     void Verify_Click(object s, RoutedEventArgs e) { Settings.Verify = VerifyBox.IsChecked == true; Settings.Save(); }
-    void VerifyAlgorithm_Changed(object s, System.Windows.Controls.SelectionChangedEventArgs e)
+    void VerifyAlgorithm_Changed(object s, SelectionChangedEventArgs e)
     {
         if (TransferHashAlgorithmBox?.SelectedItem is ComboBoxItem item && item.Content is string value && (value == "xxHash3" || value == "SHA-256" || value == "SHA-512"))
         {
