@@ -79,6 +79,7 @@ public partial class App : Application
     // `FileLabs.exe --selftest`: runs the Ferry engine on real files in a temp dir, exit code 0 = pass.
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (e.Args.Contains("--integrity-selftest")) { Shutdown(IntegritySelfTest()); return; }
         if (e.Args.Contains("--selftest")) { Shutdown(SelfTest()); return; }
 
         // Window-less Win+E catcher (see Agent.cs); never opens the main window.
@@ -167,6 +168,60 @@ public partial class App : Application
             catch (IOException) { continue; } // client went away
             if (MainWindow is MainWindow w) w.OpenFromOutside(path);
         }
+    }
+
+    static int IntegritySelfTest()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "filelabs-integrity-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string folder = Directory.CreateDirectory(Path.Combine(root, "source", "nested")).Parent.FullName;
+            string one = Path.Combine(folder, "one.txt");
+            string two = Path.Combine(folder, "nested", "two.txt");
+            File.WriteAllText(one, "first");
+            File.WriteAllText(two, "second");
+            Check(VerificationService.HashFile(one, "SHA-256").Length == 64, "SHA-256 digest");
+            Check(VerificationService.HashFile(one, "SHA-512").Length == 128, "SHA-512 digest");
+            Check(VerificationService.HashFile(one, "xxHash3").Length == 16, "xxHash3 digest");
+            string manifestPath = Path.Combine(root, "manifest.filelabs-manifest.json");
+            var manifest = VerificationService.CreateManifest(folder, manifestPath, "SHA-256");
+            Check(manifest.Files.Count == 2 && manifest.Errors.Count == 0, "manifest records readable files");
+            var result = VerificationService.VerifyManifest(manifestPath, folder);
+            Check(result.Passed && result.Matched == 2, "unchanged folder passes");
+            File.WriteAllText(one, "changed");
+            File.Delete(two);
+            File.WriteAllText(Path.Combine(folder, "extra.txt"), "extra");
+            result = VerificationService.VerifyManifest(manifestPath, folder);
+            Check(result.Changed == 1 && result.Missing == 1 && result.ExtraFiles.Contains("extra.txt") && !result.Passed,
+                "changed, missing and extra files are detected");
+            var unsafePath = Path.Combine(root, "unsafe.filelabs-manifest.json");
+            var unsafeManifest = new FolderManifest(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
+                DateTime.UtcNow, folder, "SHA-256",
+                new List<ManifestEntry> { new("../outside.txt", 1, "SHA-256", "00", DateTime.UtcNow) }, new List<string>());
+            VerificationService.WriteJsonAtomic(unsafePath, unsafeManifest);
+            var unsafeResult = VerificationService.VerifyManifest(unsafePath, folder);
+            Check(unsafeResult.Unreadable == 1 && !unsafeResult.Passed, "path traversal is rejected");
+            string html = Path.Combine(root, "transfer.html");
+            string json = Path.Combine(root, "transfer.json");
+            var report = new TransferReport(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
+                DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow, "Copy", folder, "SHA-256", "VERIFIED", 1, 0, 0,
+                new List<TransferFileRecord> { new("one.txt", one, one, 5, DateTime.UtcNow, "MATCH", "abc", "abc") }, new List<string>());
+            VerificationService.WriteTransferReport(report, html, json);
+            Check(File.Exists(html) && File.Exists(json) && File.ReadAllText(html).Contains("Source digest")
+                && File.ReadAllText(json).Contains("DestinationPath"), "HTML and JSON transfer reports are written");
+            string folderReport = Path.Combine(root, "folder-report.html");
+            VerificationService.WriteFolderReport(unsafeResult, folderReport);
+            Check(File.Exists(folderReport) && File.ReadAllText(folderReport).Contains("NOT VERIFIED"), "failed folder report is written");
+            Console.WriteLine("integrity-selftest: all passed");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "filelabs-integrity-selftest.txt"), ex.ToString());
+            Console.Error.WriteLine(ex);
+            return 1;
+        }
+        finally { try { Directory.Delete(root, true); } catch { } }
     }
 
     static int SelfTest()
