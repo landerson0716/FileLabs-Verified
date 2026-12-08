@@ -36,8 +36,15 @@ public static class VerificationService
         using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.SequentialScan);
         byte[] digest = algorithm switch
         {
+            "CRC-32" => HashCrc32(input),
+            "CRC-64" => HashCrc64(input),
+            "XXH64" => HashXx64(input),
+            "MD5" => MD5.HashData(input),
+            "SHA-1" => SHA1.HashData(input),
             "SHA-256" => SHA256.HashData(input),
+            "SHA-384" => SHA384.HashData(input),
             "SHA-512" => SHA512.HashData(input),
+            "SHA3-256" => SHA3_256.HashData(input),
             "xxHash3" => HashXx(input),
             _ => throw new ArgumentException("Unsupported hash algorithm: " + algorithm)
         };
@@ -51,6 +58,16 @@ public static class VerificationService
         int read;
         while ((read = input.Read(buffer, 0, buffer.Length)) > 0) hash.Append(buffer.AsSpan(0, read));
         return hash.GetCurrentHash();
+    }
+
+    static byte[] HashCrc32(Stream input) { var hash = new Crc32(); AppendAll(hash, input); return hash.GetCurrentHash(); }
+    static byte[] HashCrc64(Stream input) { var hash = new Crc64(); AppendAll(hash, input); return hash.GetCurrentHash(); }
+    static byte[] HashXx64(Stream input) { var hash = new XxHash64(); AppendAll(hash, input); return hash.GetCurrentHash(); }
+    static void AppendAll(NonCryptographicHashAlgorithm hash, Stream input)
+    {
+        var buffer = new byte[1024 * 1024];
+        int read;
+        while ((read = input.Read(buffer, 0, buffer.Length)) > 0) hash.Append(buffer.AsSpan(0, read));
     }
 
     public static FolderManifest CreateManifest(string root, string outputPath, string algorithm, CancellationToken token = default)
