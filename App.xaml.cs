@@ -890,8 +890,8 @@ public partial class App : Application
             var integrity = Directory.CreateDirectory(Path.Combine(root, "integrity", "nested")).Parent.FullName;
             var integrityOne = Path.Combine(integrity, "one.txt");
             var integrityTwo = Path.Combine(integrity, "nested", "two.txt");
-            File.WriteAllText(one, "original one");
-            File.WriteAllText(two, "original two");
+            File.WriteAllText(integrityOne, "original one");
+            File.WriteAllText(integrityTwo, "original two");
             Check(VerificationService.HashFile(integrityOne, "SHA-256").Length == 64
                   && VerificationService.HashFile(integrityOne, "SHA-512").Length == 128
                   && VerificationService.HashFile(integrityOne, "xxHash3").Length == 16, "verification: SHA-256, SHA-512 and xxHash3 digest lengths");
@@ -919,7 +919,7 @@ public partial class App : Application
             var reportJson = Path.Combine(root, "transfer-report.json");
             var transferReport = new TransferReport(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
                 DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow, "Copy", integrity, "SHA-256", "VERIFIED", 1, 0, 0,
-                new List<TransferFileRecord> { new("one.txt", one, Path.Combine(integrity, "one.txt"), 12, DateTime.UtcNow, "MATCH", "abc123", "abc123") },
+                new List<TransferFileRecord> { new("one.txt", integrityOne, integrityOne, 12, DateTime.UtcNow, "MATCH", "abc123", "abc123") },
                 new List<string>());
             VerificationService.WriteTransferReport(transferReport, reportHtml, reportJson);
             Check(File.Exists(reportHtml) && File.Exists(reportJson)
