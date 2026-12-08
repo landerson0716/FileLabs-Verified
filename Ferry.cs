@@ -367,7 +367,7 @@ public static class Ferry
             if (conflicts.TryGetValue(i, out var c))
             {
                 var ch = choice == Choice.Newer && c.SourceModified <= c.TargetModified ? Choice.Skip : choice;
-                if (ch == Choice.Skip) { job.TotalBytes -= e.Size; job.TotalFiles--; job.SkippedFiles++; continue; }
+                if (ch == Choice.Skip) { job.TotalBytes -= e.Size; job.TotalFiles--; job.SkippedFiles++; job.ReportFiles.Enqueue(new TransferFileRecord(e.Relative, e.Source, target, e.Size, File.GetLastWriteTimeUtc(e.Source), "SKIPPED")); continue; }
                 if (ch == Choice.Rename) target = UniqueName(target, taken); else overwrite = true;
             }
             taken.Add(target);
@@ -398,7 +398,7 @@ public static class Ferry
                 if (!sameDiskMove) lock (copied) copied.Add((e.Source, w.Target, e.Size, e.Relative));
                 if (!w.Overwrite) job.Arrived(e.Source, w.Target, sameDiskMove);
             }
-            else { job.Errors.Enqueue($"{e.Relative}: {error}"); Interlocked.Increment(ref job.FailedFiles); } // one bad file doesn't stop the other thousand
+            else { job.Errors.Enqueue($"{e.Relative}: {error}"); Interlocked.Increment(ref job.FailedFiles); job.ReportFiles.Enqueue(new TransferFileRecord(e.Relative, e.Source, w.Target, e.Size, File.GetLastWriteTimeUtc(e.Source), "FAILED")); } // one bad file doesn't stop the other thousand
         }
 
         // 1.0.61: small files several at a time where both ends take it well (SSDs, network shares: a small file is mostly
