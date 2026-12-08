@@ -4,8 +4,10 @@ on:
   push:
     paths:
       - '.github/workflows/windows-build.yml'
-      - '**.cs'
-      - '**.xaml'
+      - '*.cs'
+      - '**/*.cs'
+      - '*.xaml'
+      - '**/*.xaml'
       - '**.csproj'
       - 'docs/**'
   workflow_dispatch:
