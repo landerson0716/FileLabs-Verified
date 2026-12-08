@@ -12,10 +12,10 @@ namespace FileExplorer;
 public enum HashAlgorithmChoice { XXHash3, SHA256, SHA512 }
 
 public sealed record ManifestEntry(string Path, long Length, string Algorithm, string Digest, DateTime LastWriteUtc);
-public sealed record FolderManifest(int FormatVersion, string Application, DateTime CreatedUtc, string RootLabel, string Algorithm,
+public sealed record FolderManifest(int FormatVersion, string Application, string ToolVersion, DateTime CreatedUtc, string RootLabel, string Algorithm,
     List<ManifestEntry> Files, List<string> Errors);
 public sealed record TransferFileRecord(string RelativePath, string SourcePath, string DestinationPath, long Length, DateTime SourceLastWriteUtc, string Outcome, string SourceDigest = "", string DestinationDigest = "");
-public sealed record TransferReport(int FormatVersion, string Application, DateTime StartedUtc, DateTime FinishedUtc, string Operation, string Destination, string Algorithm, string OverallResult, int FileCount, int FailedCount, int SkippedCount, List<TransferFileRecord> Files, List<string> Errors);
+public sealed record TransferReport(int FormatVersion, string Application, string ToolVersion, DateTime StartedUtc, DateTime FinishedUtc, string Operation, string Destination, string Algorithm, string OverallResult, int FileCount, int FailedCount, int SkippedCount, List<TransferFileRecord> Files, List<string> Errors);
 public sealed record FileCheck(string Path, string Status, long ExpectedLength, long ActualLength, string ExpectedDigest, string ActualDigest, string Detail);
 public sealed record FolderCheckResult(DateTime CheckedUtc, string Root, string Algorithm, List<FileCheck> Checks, List<string> ExtraFiles, List<string> Errors)
 {
@@ -82,7 +82,7 @@ public static class VerificationService
                 errors.Add(relative + ": " + ex.Message);
             }
         }
-        var manifest = new FolderManifest(1, "FileLabs-Verified", DateTime.UtcNow, root, algorithm,
+        var manifest = new FolderManifest(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown", DateTime.UtcNow, root, algorithm,
             entries.OrderBy(x => x.Path, StringComparer.Ordinal).ToList(), errors);
         WriteJsonAtomic(outputPath, manifest);
         return manifest;
