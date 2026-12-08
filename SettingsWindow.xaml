@@ -275,14 +275,6 @@
                       <ComboBoxItem Content="SHA-512"/>
                     </ComboBox>
                   </StackPanel>
-                  <StackPanel Orientation="Horizontal" Margin="22,6,0,0">
-                    <TextBlock Text="Hash algorithm" VerticalAlignment="Center"/>
-                    <ComboBox x:Name="VerifyAlgorithmBox" Width="130" Margin="10,0,0,0" SelectionChanged="VerifyAlgorithm_Changed">
-                      <ComboBoxItem Content="xxHash3"/>
-                      <ComboBoxItem Content="SHA-256"/>
-                      <ComboBoxItem Content="SHA-512"/>
-                    </ComboBox>
-                  </StackPanel>
                   <TextBlock Style="{StaticResource Hint}" Text="Reads source and copy back and compares digests using the selected algorithm. Catches a disk or cable that dropped bytes, at the cost of a second full read. On a move, a source whose copy doesn't match is kept."/>
                   <CheckBox x:Name="F5CopiesBox" Content="F5 copies to the other pane" Margin="0,10,0,0" Click="F5Copies_Click"/>
                   <TextBlock Style="{StaticResource Hint}" Text="As in Total Commander and other two-pane file managers. Ctrl+R then refreshes the list. Off: F5 refreshes, as in Explorer, and Ctrl+F5 copies."/>
