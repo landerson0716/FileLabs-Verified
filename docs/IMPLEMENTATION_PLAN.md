@@ -4,7 +4,7 @@
 - [x] CI restores the complete upstream Windows source and required runtime assets for each build (the GitHub workflow performs this from the upstream archive).
 - [x] Retain the upstream MIT licence notice.
 - [x] Windows x64 project build and self-contained publish pass in GitHub Actions with the feature changes.
-- [x] Run the existing application self-test suite, including the added integrity checks, successfully in GitHub Actions.
+- [x] Run the isolated integrity self-test successfully in GitHub Actions.\n- [ ] Investigate the separate upstream transfer-engine self-test failure (`paused same-volume move moves nothing`) in the hosted runner; it is not counted as an integrity-feature failure.
 
 ## Verification design
 
@@ -34,7 +34,7 @@
 - [x] Build on a Windows GitHub Actions runner using the project .NET SDK.
 - [x] Publish self-contained win-x64 output.
 - Package an installer only after the upstream Inno Setup script and assets have been migrated and validated.
-- [x] Run the isolated integrity self-test and publish the Windows x64 build artifact.\n- [ ] Add dedicated automated tests for transfer-report generation and end-to-end copy verification.
+- [x] Run the isolated integrity self-test and publish the Windows x64 build artifact.\n- [x] Add automated tests for HTML/JSON transfer-report generation and failed folder-report output.\n- [ ] Add full end-to-end copy-transfer verification tests and manually validate the desktop UI.
 - Do not describe a build as tested until the workflow has completed successfully.
 
 
@@ -43,3 +43,13 @@
 - Result: Windows build, self-contained publish and isolated integrity self-test passed.
 - Artifact: `FileLabs-Verified-win-x64` (85,438,690 bytes; retained by GitHub Actions until 8 March 2027).
 - Scope note: the legacy full application self-test was attempted but did not complete in the hosted runner. It is not counted as a pass. Transfer-report generation is compiled but still needs dedicated automated end-to-end coverage and a manual application check.
+
+
+## Latest successful validation
+- GitHub Actions run: https://github.com/landerson0716/FileLabs-Verified/actions/runs/48048414910
+- Build: succeeded.
+- Self-contained Windows x64 publish: succeeded.
+- Focused integrity self-test: succeeded.
+- Artifact: `FileLabs-Verified-win-x64` (85,450,235 bytes).
+- SHA-256 of uploaded artifact archive: `1612356712e9ba671ec720303b0ef8ea201f4cefcc00e3fd5436706012b17f42`.
+- Artifact expiry: 8 March 2027.
