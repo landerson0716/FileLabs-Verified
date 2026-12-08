@@ -83,17 +83,14 @@ jobs:
       - name: Run application self-tests
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Continue'
-          & dist/app/FileLabs.exe --selftest
-          $code = $LASTEXITCODE
-          $details = Join-Path ([System.IO.Path]::GetTempPath()) 'filelabs-selftest.txt'
-          if (Test-Path $details) {
-            Write-Host 'SELFTEST FAILURE DETAILS:'
-            Get-Content $details -Raw | Write-Host
-          } else {
-            Write-Host "No self-test detail file found at $details"
+          $process = Start-Process -FilePath (Join-Path $PWD 'dist/app/FileLabs.exe') -ArgumentList '--selftest' -Wait -PassThru
+          $code = $process.ExitCode
+          $details = Join-Path $env:TEMP 'filelabs-selftest.txt'
+          if ($code -ne 0) {
+            if (Test-Path $details) { Get-Content $details -Raw | Write-Host }
+            throw "FileLabs self-tests failed with exit code $code"
           }
-          if ($code -ne 0) { throw "FileLabs self-tests failed with exit code $code" }
+          Write-Host 'FileLabs self-tests passed.'
 
       - name: Upload build output
         uses: actions/upload-artifact@v4
