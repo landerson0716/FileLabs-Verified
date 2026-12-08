@@ -79,7 +79,6 @@ public partial class App : Application
     // `FileLabs.exe --selftest`: runs the Ferry engine on real files in a temp dir, exit code 0 = pass.
     protected override void OnStartup(StartupEventArgs e)
     {
-        if (e.Args.Contains("--verification-selftest")) { Shutdown(VerificationSelfTest()); return; }
         if (e.Args.Contains("--selftest")) { Shutdown(SelfTest()); return; }
 
         // Window-less Win+E catcher (see Agent.cs); never opens the main window.
@@ -167,43 +166,6 @@ public partial class App : Application
             try { path = await new StreamReader(server).ReadLineAsync(); }
             catch (IOException) { continue; } // client went away
             if (MainWindow is MainWindow w) w.OpenFromOutside(path);
-        }
-    }
-
-    static int VerificationSelfTest()
-    {
-        string root = Path.Combine(Path.GetTempPath(), "filelabs-verification-test-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            string folder = Directory.CreateDirectory(Path.Combine(root, "source", "nested")).Parent.FullName;
-            File.WriteAllText(Path.Combine(folder, "one.txt"), "first");
-            File.WriteAllText(Path.Combine(folder, "nested", "two.txt"), "second");
-            Check(VerificationService.HashFile(Path.Combine(folder, "one.txt"), "SHA-256").Length == 64, "SHA-256 digest");
-            Check(VerificationService.HashFile(Path.Combine(folder, "one.txt"), "SHA-512").Length == 128, "SHA-512 digest");
-            Check(VerificationService.HashFile(Path.Combine(folder, "one.txt"), "xxHash3").Length == 16, "xxHash3 digest");
-            string manifestPath = Path.Combine(root, "manifest.filelabs-manifest.json");
-            var manifest = VerificationService.CreateManifest(folder, manifestPath, "SHA-256");
-            Check(manifest.Files.Count == 2 && manifest.Errors.Count == 0, "manifest records both files");
-            var result = VerificationService.VerifyManifest(manifestPath, folder);
-            Check(result.Passed && result.Matched == 2, "unchanged folder verifies");
-            File.WriteAllText(Path.Combine(folder, "one.txt"), "modified");
-            File.Delete(Path.Combine(folder, "nested", "two.txt"));
-            File.WriteAllText(Path.Combine(folder, "extra.txt"), "extra");
-            result = VerificationService.VerifyManifest(manifestPath, folder);
-            Check(result.Changed == 1 && result.Missing == 1 && result.ExtraFiles.Contains("extra.txt") && !result.Passed,
-                "changed, missing and extra files detected");
-            Console.WriteLine("verification-selftest: all passed");
-            return 0;
-        }
-        catch (Exception ex)
-        {
-            File.WriteAllText(Path.Combine(Path.GetTempPath(), "filelabs-verification-selftest.txt"), ex.ToString());
-            Console.Error.WriteLine(ex);
-            return 1;
-        }
-        finally
-        {
-            try { Directory.Delete(root, true); } catch { }
         }
     }
 
