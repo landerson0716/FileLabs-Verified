@@ -38,7 +38,8 @@ jobs:
         shell: pwsh
         run: |
           $workers = "${{ inputs.concurrency || '1,2,4,8' }}".Split(',') | ForEach-Object { [int]$_.Trim() }
-          ./benchmarks/Run-TransferBenchmarks.ps1 -Repeats ([int]"${{ inputs.repeats || '2' }}") -Concurrency $workers
+          $base = Join-Path $env:RUNNER_TEMP 'FileLabs-CI-Storage'
+          ./benchmarks/Run-TransferBenchmarks.ps1 -SsdRoot (Join-Path $base 'SSD-label') -HddRoot (Join-Path $base 'HDD-label') -NetworkRoot (Join-Path $base 'Network-label') -Repeats ([int]"${{ inputs.repeats || '2' }}") -Concurrency $workers
       - name: Upload benchmark results
         uses: actions/upload-artifact@v4
         with:
