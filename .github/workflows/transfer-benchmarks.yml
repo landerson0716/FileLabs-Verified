@@ -1,6 +1,10 @@
 name: File Labs transfer benchmarks
 
 on:
+  push:
+    paths:
+      - '.github/workflows/transfer-benchmarks.yml'
+      - 'benchmarks/**'
   workflow_dispatch:
     inputs:
       repeats:
@@ -33,8 +37,8 @@ jobs:
       - name: Run transfer benchmark
         shell: pwsh
         run: |
-          $workers = "${{ inputs.concurrency }}".Split(',') | ForEach-Object { [int]$_.Trim() }
-          ./benchmarks/Run-TransferBenchmarks.ps1 -Repeats ([int]"${{ inputs.repeats }}") -Concurrency $workers
+          $workers = "${{ inputs.concurrency || '1,2,4,8' }}".Split(',') | ForEach-Object { [int]$_.Trim() }
+          ./benchmarks/Run-TransferBenchmarks.ps1 -Repeats ([int]"${{ inputs.repeats || '2' }}") -Concurrency $workers
       - name: Upload benchmark results
         uses: actions/upload-artifact@v4
         with:
