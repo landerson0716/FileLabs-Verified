@@ -78,6 +78,21 @@ jobs:
       - name: Publish self-contained Windows x64
         run: dotnet publish FileExplorer.csproj --configuration Release --runtime win-x64 --self-contained true --output dist/app --no-restore
 
+      - name: Build native Windows 11 Explorer extension
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -property installationPath
+          if (-not $vs) { throw 'Visual Studio C++ build tools were not found.' }
+          $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+          $src = (Resolve-Path 'native/ExplorerCommand/ExplorerCommand.cpp').Path
+          $out = Join-Path $PWD 'dist/app/ExplorerCommand.dll'
+          cmd /c """$vcvars"" >nul && cl /nologo /LD /EHsc /std:c++17 /DUNICODE /D_UNICODE ""$src"" /link /OUT:""$out"""
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw 'Native Explorer extension compilation failed.' }
+          Copy-Item native/ExplorerCommand/AppxManifest.xml dist/app/AppxManifest.xml
+          Copy-Item native/ExplorerCommand/register.ps1 dist/app/Register-ExplorerExtension.ps1
+
       - name: Run integrity feature self-tests
         shell: pwsh
         run: |
