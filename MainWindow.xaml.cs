@@ -1210,7 +1210,13 @@ public partial class MainWindow : Window
     /// writes down each arrival as it happens, for Undo after a crash (FileOps.ReadJournal); off for Undo's own moves.
     internal void RunExplorerCommand(string action, string[] paths, string target = null)
     {
-        if (paths.Length == 0) return;
+        if (paths == null || paths.Length == 0)
+        {
+            MessageBox.Show(this,
+                "File Labs did not receive any selected file or folder paths from Windows. Try refreshing the Explorer window and running the command again.",
+                "File Labs — Explorer command", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
         if (action.StartsWith("hash|", StringComparison.Ordinal))
         {
             string[] files = paths.Where(File.Exists).ToArray();
