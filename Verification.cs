@@ -177,9 +177,8 @@ public static class VerificationService
         return new(DateTime.UtcNow, root, manifest.Algorithm, checks, extras.OrderBy(x => x, StringComparer.Ordinal).ToList(), errors);
     }
 
-    public static void WriteTransferReport(TransferReport report, string htmlPath, string jsonPath)
+    public static void WriteTransferReport(TransferReport report, string htmlPath)
     {
-        WriteJsonAtomic(jsonPath, report);
         var html = new StringBuilder();
         html.Append("<!doctype html><html><head><meta charset=\"utf-8\"><title>FileLabs transfer report</title><style>")
             .Append("body{font:14px Segoe UI,Arial;margin:32px;color:#20242b}table{border-collapse:collapse;width:100%;margin-top:20px}th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left;word-break:break-word}.result{white-space:nowrap;text-align:center;width:64px;font-size:18px;font-weight:700}.size{white-space:nowrap}.pass{color:#087443}.fail{color:#b42318}</style></head><body>")
