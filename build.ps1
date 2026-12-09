@@ -39,7 +39,7 @@ if (-not (Test-Path $vcvars)) { throw "MSVC environment script not found: $vcvar
 $cpp = Join-Path $nativeDir 'ExplorerCommand.cpp'
 $def = Join-Path $nativeDir 'ExplorerCommand.def'
 $dll = Join-Path $publishDir 'ExplorerCommand.dll'
-$compile = 'call "{0}" >nul && cl.exe /nologo /LD /EHsc /std:c++17 /DUNICODE /D_UNICODE "{1}" "{2}" /link /OUT:"{3}"' -f $vcvars, $cpp, $def, $dll
+$compile = 'call "{0}" >nul && cl.exe /nologo /LD /EHsc /std:c++17 /DUNICODE /D_UNICODE "{1}" /link /DEF:"{2}" /OUT:"{3}"' -f $vcvars, $cpp, $def, $dll
 & $env:ComSpec /d /s /c $compile
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dll)) { throw "ExplorerCommand.dll build failed." }
 
