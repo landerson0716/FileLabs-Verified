@@ -71,9 +71,11 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Filename: "{app}\{#AppExe}"; Parameters: "--installed"; Flags: runhidden waituntilterminated runasoriginaluser
 ; The app writes the keys itself (same code as the Settings switch), pointing at the installed exe.
 Filename: "{app}\{#AppExe}"; Parameters: "--set-default"; StatusMsg: "Setting File Labs as the default file manager..."; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: defaultfm
-; Register the Windows 11 modern IExplorerCommand extension for this signed-in user.
+; Trust the package signing certificate at machine scope, then register the signed sparse package for this user.
+Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f Root ""{app}\FileLabs-PackageSigning.cer"""; Flags: runhidden waituntilterminated
+Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f TrustedPeople ""{app}\FileLabs-PackageSigning.cer"""; Flags: runhidden waituntilterminated
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Register-ExplorerExtension.ps1"" -Action Install"; Flags: runhidden waituntilterminated runasoriginaluser
-; Also register the classic commands, which Windows 11 exposes under Show more options.
+; Also register the classic commands as a fallback under Show more options.
 Filename: "{app}\{#AppExe}"; Parameters: "--register-explorer"; Flags: runhidden waituntilterminated runasoriginaluser
 ; An update closes every File Labs process, the Win+E agent included: bring it back if it was on.
 Filename: "{app}\{#AppExe}"; Parameters: "--agent"; Flags: nowait runhidden runasoriginaluser; Check: AgentWanted

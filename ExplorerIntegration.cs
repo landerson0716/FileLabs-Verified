@@ -18,8 +18,8 @@ internal static class ExplorerIntegration
         string exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "FileLabs.exe");
         foreach (string root in new[] { @"Software\Classes\*\shell", @"Software\Classes\Directory\shell" })
         {
-            AddVerb(root + @"\FileLabs.Copy", "Copy with FileLabs", $"\"{exe}\" --explorer-background-copy %*");
-            AddVerb(root + @"\FileLabs.Move", "Move with FileLabs", $"\"{exe}\" --explorer-background-move %*");
+            AddVerb(root + @"\FileLabs.Copy", "Copy with FileLabs", "\"" + exe + "\" --explorer-copy \"%1\"");
+            AddVerb(root + @"\FileLabs.Move", "Move with FileLabs", "\"" + exe + "\" --explorer-move \"%1\"");
         }
 
         string hashRoot = Classes + @"\*\shell\FileLabs.Hash";
@@ -28,13 +28,13 @@ internal static class ExplorerIntegration
             key.SetValue("MUIVerb", "Calculate hashes with FileLabs");
             key.SetValue("SubCommands", "");
             key.SetValue("Icon", exe);
-            key.SetValue("MultiSelectModel", "Player");
+            key.SetValue("MultiSelectModel", "Single");
         }
         using (var shell = Registry.CurrentUser.CreateSubKey(hashRoot + @"\shell"))
         {
             foreach (string algorithm in Algorithms)
                 AddVerb(hashRoot + @"\shell\FileLabs." + algorithm.Replace("-", "").Replace("#", "3"),
-                    algorithm, $"\"{exe}\" --explorer-hash \"{algorithm}\" %*");
+                    algorithm, "\"" + exe + "\" --explorer-hash \"" + algorithm + "\" \"%1\"");
         }
     }
 
@@ -43,7 +43,7 @@ internal static class ExplorerIntegration
         using var key = Registry.CurrentUser.CreateSubKey(keyPath);
         key.SetValue("", label);
         key.SetValue("Icon", Environment.ProcessPath ?? "FileLabs.exe");
-        key.SetValue("MultiSelectModel", "Player");
+        key.SetValue("MultiSelectModel", "Single");
         using var cmd = Registry.CurrentUser.CreateSubKey(keyPath + @"\command");
         cmd.SetValue("", command);
     }

@@ -39,7 +39,7 @@
         </Setter.Value>
       </Setter>
     </Style>
-    <!-- the sidebar's bottom row: Drop bin, updates, what's new, help, settings as icons with tooltips -->
+    <!-- the sidebar's bottom row: Drop bin, what's new, help and settings -->
     <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource Ghost}">
       <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
       <Setter Property="FontSize" Value="14"/>
@@ -131,9 +131,6 @@
                 <TextBlock><Run FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="{Binding PauseGlyph, Mode=OneWay}"/>  <Run Text="{Binding PauseText, Mode=OneWay}"/></TextBlock></Button>
               <Button Style="{StaticResource JobAction}" Margin="0" Visibility="{Binding Active, Converter={StaticResource Vis}}" Click="JobCancel_Click">
                 <TextBlock><Run FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE711;"/>  Cancel</TextBlock></Button>
-              <Button Style="{StaticResource JobAction}" Visibility="{Binding CanUndo, Converter={StaticResource Vis}}" Click="JobUndo_Click"
-                      ToolTip="Take back what this transfer did, also when it was cancelled or stopped halfway">
-                <TextBlock><Run FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7A7;"/>  Undo</TextBlock></Button>
               <Button Style="{StaticResource JobAction}" Margin="0" Visibility="{Binding Finished, Converter={StaticResource Vis}}" Click="JobDismiss_Click">
                 <TextBlock><Run FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE73E;"/>  Dismiss</TextBlock></Button>
             </StackPanel>
@@ -191,12 +188,9 @@
         <TextBlock x:Name="VersionText" Foreground="{DynamicResource Muted}" FontSize="11" Margin="8,1,0,0" VerticalAlignment="Center"/>
       </DockPanel>
       <DockPanel x:Name="SidebarFoot" DockPanel.Dock="Bottom" Margin="8,4,8,8">
-        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE72E;" Click="Verification_Click" ToolTip="Folder integrity and verification reports" AutomationProperties.Name="Verification tools"/>
         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE713;" Click="Settings_Click" ToolTip="Settings (Ctrl+,)" AutomationProperties.Name="Settings"/>
         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE897;" Click="Help_Click" ToolTip="Help: everything File Labs does (F1)" AutomationProperties.Name="Help"/>
         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE789;" Click="WhatsNew_Click" ToolTip="What&#x2019;s new" AutomationProperties.Name="What&#x2019;s new"/>
-        <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE895;" Click="CheckUpdates_Click"
-                ToolTip="Check for updates (it also checks by itself every hour)" AutomationProperties.Name="Check for updates"/>
         <!-- the Drop bin: a click shows it, and files dropped on the button go in -->
         <Button x:Name="BinButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Width="Auto" HorizontalAlignment="Left"
                 Click="BinButton_Click" AutomationProperties.Name="Drop bin" AllowDrop="True" DragOver="Bin_DragOver" Drop="Bin_Drop"
