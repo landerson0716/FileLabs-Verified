@@ -128,6 +128,7 @@ jobs:
           Export-Certificate -Cert $cert -FilePath (Join-Path $PWD 'dist/app/FileLabs-PackageSigning.cer') | Out-Null
           & $signtool.FullName sign /fd SHA256 /f $pfx /p $passwordText $msix
           if ($LASTEXITCODE -ne 0) { throw 'SignTool failed to sign the sparse MSIX package.' }
+          Copy-Item $msix (Join-Path $PWD 'dist/app/FileLabs-Sparse.msix') -Force
           & $signtool.FullName verify /pa /v $msix
           if ($LASTEXITCODE -ne 0) { throw 'Signed sparse MSIX package verification failed.' }
 
