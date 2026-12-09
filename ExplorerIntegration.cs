@@ -18,14 +18,15 @@ internal static class ExplorerIntegration
         string exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "FileLabs.exe");
         foreach (string root in new[] { @"Software\Classes\*\shell", @"Software\Classes\Directory\shell" })
         {
-            AddVerb(root + @"\FileLabs.Copy", "Copy with FileLabs", $"\"{exe}\" --explorer-background-copy %*");
-            AddVerb(root + @"\FileLabs.Move", "Move with FileLabs", $"\"{exe}\" --explorer-background-move %*");
+            AddVerb(root + @"\FileLabs.Copy", "Copy with FileLabs", $"\"{exe}\" --explorer-copy %*");
+            AddVerb(root + @"\FileLabs.Move", "Move with FileLabs", $"\"{exe}\" --explorer-move %*");
         }
 
         string hashRoot = Classes + @"\*\shell\FileLabs.Hash";
         using (var key = Registry.CurrentUser.CreateSubKey(hashRoot))
         {
             key.SetValue("MUIVerb", "Calculate hashes with FileLabs");
+            key.SetValue("SubCommands", "");
             key.SetValue("Icon", exe);
             key.SetValue("MultiSelectModel", "Player");
         }
