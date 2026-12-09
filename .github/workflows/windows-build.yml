@@ -103,37 +103,84 @@ jobs:
           $manifestText = [regex]::Replace($manifestText, '(?<=<Identity Name="ProtagonistLabs.FileLabs" Publisher="CN=Protagonist Labs" Version=")[^"]+', "$version.0", 1)
           Set-Content -Path $manifest -Value $manifestText -Encoding UTF8
 
-      - name: Build and sign sparse package for Windows 11 context menu
+      - name: Locate Windows SDK packaging tools
         shell: pwsh
+        timeout-minutes: 2
         run: |
           $ErrorActionPreference = 'Stop'
           $kitRoot = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
-          $makeappx = Get-ChildItem $kitRoot -Filter MakeAppx.exe -Recurse | Sort-Object FullName -Descending | Select-Object -First 1
-          $signtool = Get-ChildItem $kitRoot -Filter SignTool.exe -Recurse | Sort-Object FullName -Descending | Select-Object -First 1
-          if (-not $makeappx -or -not $signtool) { throw 'Windows SDK MakeAppx.exe and SignTool.exe are required.' }
+          $sdk = Get-ChildItem -LiteralPath $kitRoot -Directory -ErrorAction Stop |
+            Where-Object { $_.Name -match '^10\.' } |
+            Sort-Object { [version]$_.Name } -Descending |
+            Select-Object -First 1
+          if (-not $sdk) { throw "No Windows 10/11 SDK version folder found under $kitRoot" }
+          $makeappx = Join-Path $sdk.FullName 'x64\MakeAppx.exe'
+          $signtool = Join-Path $sdk.FullName 'x64\SignTool.exe'
+          if (-not (Test-Path $makeappx)) { throw "MakeAppx not found: $makeappx" }
+          if (-not (Test-Path $signtool)) { throw "SignTool not found: $signtool" }
+          "FILELABS_MAKEAPPX=$makeappx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "FILELABS_SIGNTOOL=$signtool" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Using SDK $($sdk.Name)"
+          Write-Host "MakeAppx: $makeappx"
+          Write-Host "SignTool: $signtool"
 
+      - name: Create sparse MSIX package
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $ErrorActionPreference = 'Stop'
           $packageRoot = Join-Path $PWD 'dist/sparse-package'
           New-Item -ItemType Directory -Path $packageRoot -Force | Out-Null
-          Copy-Item dist/app/AppxManifest.xml $packageRoot
-          Copy-Item dist/app/app.png $packageRoot
+          Copy-Item dist/app/AppxManifest.xml $packageRoot -Force
+          Copy-Item dist/app/app.png $packageRoot -Force
           $msix = Join-Path $PWD 'dist/FileLabs-Sparse.msix'
-          & $makeappx.FullName pack /d $packageRoot /p $msix /nv
-          if ($LASTEXITCODE -ne 0) { throw 'MakeAppx failed to create the sparse package.' }
+          Write-Host "Creating sparse package at $msix"
+          & $env:FILELABS_MAKEAPPX pack /d $packageRoot /p $msix /nv
+          if ($LASTEXITCODE -ne 0) { throw "MakeAppx failed with exit code $LASTEXITCODE" }
+          if (-not (Test-Path $msix)) { throw 'MakeAppx returned without creating the MSIX file.' }
+          "FILELABS_MSIX=$msix" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Created sparse package ($((Get-Item $msix).Length) bytes)."
 
-          $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=Protagonist Labs' -KeyUsage DigitalSignature -CertStoreLocation 'Cert:\CurrentUser\My' -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3') -NotAfter (Get-Date).AddYears(5)
+      - name: Generate package signing certificate
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Write-Host 'Generating temporary package-signing certificate.'
+          $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=Protagonist Labs' -KeyAlgorithm RSA -KeyLength 2048 -KeyUsage DigitalSignature -CertStoreLocation 'Cert:\CurrentUser\My' -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3') -NotAfter (Get-Date).AddYears(5)
+          if (-not $cert) { throw 'Certificate generation returned no certificate.' }
           $passwordText = [Guid]::NewGuid().ToString('N')
           $password = ConvertTo-SecureString -String $passwordText -AsPlainText -Force
           $pfx = Join-Path $env:RUNNER_TEMP 'FileLabs-PackageSigning.pfx'
-          Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $password | Out-Null
           $cerPath = Join-Path $PWD 'dist/app/FileLabs-PackageSigning.cer'
+          Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $password | Out-Null
           Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
           Import-Certificate -FilePath $cerPath -CertStoreLocation 'Cert:\CurrentUser\TrustedPeople' | Out-Null
           Import-Certificate -FilePath $cerPath -CertStoreLocation 'Cert:\CurrentUser\Root' | Out-Null
-          & $signtool.FullName sign /fd SHA256 /f $pfx /p $passwordText $msix
-          if ($LASTEXITCODE -ne 0) { throw 'SignTool failed to sign the sparse MSIX package.' }
-          Copy-Item $msix (Join-Path $PWD 'dist/app/FileLabs-Sparse.msix') -Force
-          & $signtool.FullName verify /pa /v $msix
-          if ($LASTEXITCODE -ne 0) { throw 'Signed sparse MSIX package verification failed.' }
+          "FILELABS_PFX=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "FILELABS_CERT_PASSWORD=$passwordText" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Certificate generated. Thumbprint: $($cert.Thumbprint)"
+
+      - name: Sign sparse MSIX package
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Write-Host "Signing $env:FILELABS_MSIX"
+          & $env:FILELABS_SIGNTOOL sign /fd SHA256 /f $env:FILELABS_PFX /p $env:FILELABS_CERT_PASSWORD $env:FILELABS_MSIX
+          if ($LASTEXITCODE -ne 0) { throw "SignTool failed to sign the sparse MSIX package (exit $LASTEXITCODE)." }
+          Copy-Item $env:FILELABS_MSIX (Join-Path $PWD 'dist/app/FileLabs-Sparse.msix') -Force
+          Write-Host 'MSIX signing completed.'
+
+      - name: Verify signed sparse MSIX package
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Write-Host 'Verifying MSIX signature using Authenticode policy.'
+          & $env:FILELABS_SIGNTOOL verify /pa /v $env:FILELABS_MSIX
+          if ($LASTEXITCODE -ne 0) { throw "Signed sparse MSIX package verification failed (exit $LASTEXITCODE)." }
+          Write-Host 'MSIX signature verification passed.'
 
       - name: Run integrity feature self-tests
         shell: pwsh
