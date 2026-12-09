@@ -18,8 +18,8 @@ internal static class ExplorerIntegration
         string exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "FileLabs.exe");
         foreach (string root in new[] { @"Software\Classes\*\shell", @"Software\Classes\Directory\shell" })
         {
-            AddVerb(root + @"\FileLabs.Copy", "Copy with FileLabs", $"\"{exe}\" --explorer-copy "%1"");
-            AddVerb(root + @"\FileLabs.Move", "Move with FileLabs", $"\"{exe}\" --explorer-move "%1"");
+            AddVerb(root + @"\FileLabs.Copy", "Copy with FileLabs", $"\"{exe}\" --explorer-copy \"%1\"");
+            AddVerb(root + @"\FileLabs.Move", "Move with FileLabs", $"\"{exe}\" --explorer-move \"%1\"");
         }
 
         string hashRoot = Classes + @"\*\shell\FileLabs.Hash";
