@@ -35,12 +35,12 @@ public sealed class HashingWindow : Window
 
     public HashingWindow(Window owner, IEnumerable<string> files, string selectedAlgorithm)
     {
-        Owner = owner;
+        if (owner != null) Owner = owner;
         paths = files.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         algorithm = selectedAlgorithm;
         Title = "FileLabs — Calculate file hashes";
         Width = 1050; Height = 620; MinWidth = 760; MinHeight = 420;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
         Background = Brushes.White; Foreground = Brushes.Black;
         var panel = new DockPanel { Margin = new Thickness(18) };
         var header = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
