@@ -161,7 +161,6 @@ jobs:
 
       - name: Sign sparse MSIX package
         shell: pwsh
-        timeout-minutes: 3
         run: |
           $ErrorActionPreference = 'Stop'
           Write-Host "Signing $env:FILELABS_MSIX"
@@ -172,7 +171,6 @@ jobs:
 
       - name: Verify signed sparse MSIX package
         shell: pwsh
-        timeout-minutes: 3
         run: |
           $ErrorActionPreference = 'Stop'
           Write-Host 'Verifying MSIX signature using Authenticode policy.'
