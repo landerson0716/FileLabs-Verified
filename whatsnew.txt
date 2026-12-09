@@ -1,3 +1,9 @@
+## 1.0.81 | 2026-12-09 | Windows 11 Explorer menu
+**Windows**
+- File Labs' Copy, Move and Calculate hashes commands register directly with Windows Explorer for the signed-in user, without AppX sideloading.
+- Copy and Move open the destination picker; Calculate hashes opens the hashing window with the selected algorithm.
+- Classic context-menu commands remain available under Show more options as a fallback.
+
 # Every release's notes, newest first, shown by What's new (WhatsNewWindow.cs).
 # "## version | date | title", then the notes: "- " a point, a line in ** ** a heading, anything else a paragraph.
 
