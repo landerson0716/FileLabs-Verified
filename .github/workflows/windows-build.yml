@@ -125,7 +125,9 @@ jobs:
           $password = ConvertTo-SecureString -String $passwordText -AsPlainText -Force
           $pfx = Join-Path $env:RUNNER_TEMP 'FileLabs-PackageSigning.pfx'
           Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $password | Out-Null
-          Export-Certificate -Cert $cert -FilePath (Join-Path $PWD 'dist/app/FileLabs-PackageSigning.cer') | Out-Null
+          $cerPath = Join-Path $PWD 'dist/app/FileLabs-PackageSigning.cer'
+          Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
+          Import-Certificate -FilePath $cerPath -CertStoreLocation 'Cert:\CurrentUser\TrustedPeople' | Out-Null
           & $signtool.FullName sign /fd SHA256 /f $pfx /p $passwordText $msix
           if ($LASTEXITCODE -ne 0) { throw 'SignTool failed to sign the sparse MSIX package.' }
           Copy-Item $msix (Join-Path $PWD 'dist/app/FileLabs-Sparse.msix') -Force
