@@ -158,8 +158,16 @@ public partial class App : Application
                 action += "|" + e.Args[pathStart];
                 pathStart++;
             }
-            string[] paths = e.Args.Skip(pathStart).Where(a => File.Exists(a) || Directory.Exists(a)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            Dispatcher.BeginInvoke(() => window.RunExplorerCommand(action, paths));
+            // PasteMenu and similar launchers pass the destination as the final argument. Keep it
+            // separate from the source list; the ordinary Explorer commands still ask for a folder.
+            string target = null;
+            bool fixedTarget = action is "copy-to" or "move-to";
+            if (fixedTarget && e.Args.Length > pathStart) target = e.Args[^1];
+            var sourceArgs = fixedTarget && target != null
+                ? e.Args.Skip(pathStart).Take(e.Args.Length - pathStart - 1)
+                : e.Args.Skip(pathStart);
+            string[] paths = sourceArgs.Where(a => File.Exists(a) || Directory.Exists(a)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            Dispatcher.BeginInvoke(() => window.RunExplorerCommand(action, paths, target));
         }
     }
 
