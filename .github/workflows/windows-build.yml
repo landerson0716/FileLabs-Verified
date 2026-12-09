@@ -89,7 +89,7 @@ jobs:
           $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
           $src = (Resolve-Path 'native/ExplorerCommand/ExplorerCommand.cpp').Path
           $out = Join-Path $PWD 'dist/app/ExplorerCommand.dll'
-          cmd /c """$vcvars"" >nul && cl /nologo /LD /EHsc /std:c++17 /DUNICODE /D_UNICODE ""$src"" native/ExplorerCommand/ExplorerCommand.def /link /OUT:""$out"""
+          cmd /c """$vcvars"" >nul && cl /nologo /LD /EHsc /std:c++17 /DUNICODE /D_UNICODE ""$src"" native/ExplorerCommand/ExplorerCommand.def shell32.lib /link /OUT:""$out"""
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw 'Native Explorer extension compilation failed.' }
           Copy-Item native/ExplorerCommand/AppxManifest.xml dist/app/AppxManifest.xml
           Copy-Item native/ExplorerCommand/register.ps1 dist/app/Register-ExplorerExtension.ps1
