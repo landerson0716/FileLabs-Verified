@@ -2,6 +2,10 @@ param([Parameter(Mandatory=$true)][ValidateSet('Install','Remove')][string]$Acti
 $ErrorActionPreference = 'Stop'
 $packageName = 'ProtagonistLabs.FileLabs'
 $installRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$logRoot = Join-Path $env:LOCALAPPDATA 'FileLabs'
+$logPath = Join-Path $logRoot 'ExplorerRegistration.log'
+New-Item -ItemType Directory -Path $logRoot -Force | Out-Null
+
 if ($Action -eq 'Remove') {
     Get-AppxPackage -Name $packageName -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue
     $certificatePath = Join-Path $installRoot 'FileLabs-PackageSigning.cer'
@@ -14,8 +18,18 @@ if ($Action -eq 'Remove') {
             foreach ($match in $matches) { $store.Remove($match) }
         } finally { $store.Close() }
     }
+    "Removed File Labs Explorer package registration: $(Get-Date -Format o)" | Out-File $logPath -Encoding utf8
     exit 0
 }
-$package = Join-Path $installRoot 'FileLabs-Sparse.msix'
-if (-not (Test-Path $package)) { throw "Signed sparse package is missing: $package" }
-Add-AppxPackage -Path $package -ExternalLocation $installRoot -ForceUpdateFromAnyVersion
+
+try {
+    $package = Join-Path $installRoot 'FileLabs-Sparse.msix'
+    if (-not (Test-Path $package)) { throw "Signed sparse package is missing: $package" }
+    Add-AppxPackage -Path $package -ExternalLocation $installRoot -ForceUpdateFromAnyVersion -ErrorAction Stop
+    "Successfully registered File Labs Explorer package: $(Get-Date -Format o)" | Out-File $logPath -Encoding utf8
+}
+catch {
+    ($_ | Format-List * -Force | Out-String) | Out-File $logPath -Append -Encoding utf8
+    if ($_.Exception) { $_.Exception.ToString() | Out-File $logPath -Append -Encoding utf8 }
+    exit 1
+}
