@@ -93,6 +93,43 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw 'Native Explorer extension compilation failed.' }
           Copy-Item native/ExplorerCommand/AppxManifest.xml dist/app/AppxManifest.xml
           Copy-Item native/ExplorerCommand/register.ps1 dist/app/Register-ExplorerExtension.ps1
+          Add-Type -AssemblyName System.Drawing
+          $icon = [System.Drawing.Icon]::new((Resolve-Path app.ico).Path)
+          try { $bitmap = $icon.ToBitmap(); try { $bitmap.Save((Join-Path $PWD 'dist/app/app.png'), [System.Drawing.Imaging.ImageFormat]::Png) } finally { $bitmap.Dispose() } }
+          finally { $icon.Dispose() }
+          $version = (Select-Xml -Path FileExplorer.csproj -XPath '/Project/PropertyGroup/Version' | Select-Object -First 1).Node.InnerText
+          $manifest = Join-Path $PWD 'dist/app/AppxManifest.xml'
+          $manifestText = Get-Content $manifest -Raw
+          $manifestText = [regex]::Replace($manifestText, '(?<=<Identity Name="ProtagonistLabs.FileLabs" Publisher="CN=Protagonist Labs" Version=")[^"]+', "$version.0", 1)
+          Set-Content -Path $manifest -Value $manifestText -Encoding UTF8
+
+      - name: Build and sign sparse package for Windows 11 context menu
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $kitRoot = "\${env:ProgramFiles(x86)}\Windows Kits\10\bin"
+          $makeappx = Get-ChildItem $kitRoot -Filter MakeAppx.exe -Recurse | Sort-Object FullName -Descending | Select-Object -First 1
+          $signtool = Get-ChildItem $kitRoot -Filter SignTool.exe -Recurse | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $makeappx -or -not $signtool) { throw 'Windows SDK MakeAppx.exe and SignTool.exe are required.' }
+
+          $packageRoot = Join-Path $PWD 'dist/sparse-package'
+          New-Item -ItemType Directory -Path $packageRoot -Force | Out-Null
+          Copy-Item dist/app/AppxManifest.xml $packageRoot
+          Copy-Item dist/app/app.png $packageRoot
+          $msix = Join-Path $PWD 'dist/FileLabs-Sparse.msix'
+          & $makeappx.FullName pack /d $packageRoot /p $msix /nv
+          if ($LASTEXITCODE -ne 0) { throw 'MakeAppx failed to create the sparse package.' }
+
+          $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=Protagonist Labs' -KeyUsage DigitalSignature -CertStoreLocation 'Cert:\CurrentUser\My' -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3') -NotAfter (Get-Date).AddYears(5)
+          $passwordText = [Guid]::NewGuid().ToString('N')
+          $password = ConvertTo-SecureString -String $passwordText -AsPlainText -Force
+          $pfx = Join-Path $env:RUNNER_TEMP 'FileLabs-PackageSigning.pfx'
+          Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $password | Out-Null
+          Export-Certificate -Cert $cert -FilePath (Join-Path $PWD 'dist/app/FileLabs-PackageSigning.cer') | Out-Null
+          & $signtool.FullName sign /fd SHA256 /f $pfx /p $passwordText $msix
+          if ($LASTEXITCODE -ne 0) { throw 'SignTool failed to sign the sparse MSIX package.' }
+          & $signtool.FullName verify /pa /v $msix
+          if ($LASTEXITCODE -ne 0) { throw 'Signed sparse MSIX package verification failed.' }
 
       - name: Run integrity feature self-tests
         shell: pwsh
