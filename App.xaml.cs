@@ -193,6 +193,22 @@ public partial class App : Application
         var sources = new List<string>();
         string target = null;
         var candidates = args.Skip(start).ToList();
+
+        // TeraCopy's PasteMenu protocol is: copy|move *"FileList.dat" "destination".
+        // Its list file is plain text, one absolute source path per line; the leading * marks it as a list.
+        if (target == null && candidates.Count >= 2)
+        {
+            string last = candidates[^1].Trim().Trim('"');
+            string first = candidates[0].Trim().Trim('"');
+            bool firstIsList = first.StartsWith("*", StringComparison.Ordinal)
+                || first.Equals(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TeraCopy", "FileList.dat"), StringComparison.OrdinalIgnoreCase);
+            if (firstIsList && Directory.Exists(last))
+            {
+                target = last;
+                candidates.RemoveAt(candidates.Count - 1);
+            }
+        }
+
         foreach (string raw in candidates)
         {
             string arg = raw.Trim().Trim('"');
@@ -222,16 +238,8 @@ public partial class App : Application
                 continue;
             }
             if (File.Exists(path) || Directory.Exists(path)) sources.Add(path);
-            else if (Directory.Exists(arg)) target = arg;
         }
 
-        // TeraCopy PasteMenu passes the target as the last plain argument after *"{list}".
-        if (target == null && candidates.Count >= 2)
-        {
-            string last = candidates[^1].Trim().Trim('"');
-            if (Directory.Exists(last) && (last.StartsWith("/", StringComparison.Ordinal) || last.Contains(':') || last.StartsWith("\\\\")))
-                target = last;
-        }
         sources = sources.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (sources.Count == 0) { Shutdown(2); return true; }
 
@@ -249,8 +257,8 @@ public partial class App : Application
         if (!Directory.Exists(target)) { Shutdown(3); return true; }
 
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
-        var job = Ferry.Submit(sources, target, action == "move", conflictChoice: Choice.Rename);
         Ferry.Finished += OnBackgroundTransferFinished;
+        Ferry.Submit(sources, target, action == "move", conflictChoice: Choice.Rename);
         return true;
     }
 
