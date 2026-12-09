@@ -14,6 +14,7 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $project = Join-Path $root 'FileExplorer.csproj'
 $publishDir = Join-Path $root 'dist\app'
+$nativeDir = Join-Path $root 'native\ExplorerCommand'
 
 [xml]$csproj = Get-Content $project
 $version = $csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
@@ -24,6 +25,31 @@ Write-Host "File Labs $version" -ForegroundColor Cyan
 if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
 dotnet publish $project -c Release -r win-x64 --self-contained true -o $publishDir --nologo -v quiet
 if ($LASTEXITCODE -ne 0) { throw "publish failed" }
+
+# Build and package the Windows 11 Explorer command extension beside FileLabs.exe.
+# Its COM server resolves FileLabs.exe relative to ExplorerCommand.dll, and the
+# external-location manifest and registration script must live in this same folder.
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (-not (Test-Path $vswhere)) { throw "Visual Studio Installer / C++ Build Tools (MSVC x64) is required to build the Explorer context-menu extension." }
+$vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (-not $vs) { throw "MSVC x64 build tools were not found. Install the Visual Studio C++ build tools to package the Explorer extension." }
+$vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+if (-not (Test-Path $vcvars)) { throw "MSVC environment script not found: $vcvars" }
+
+$cpp = Join-Path $nativeDir 'ExplorerCommand.cpp'
+$def = Join-Path $nativeDir 'ExplorerCommand.def'
+$dll = Join-Path $publishDir 'ExplorerCommand.dll'
+$compile = 'call "{0}" >nul && cl.exe /nologo /LD /EHsc /std:c++17 /DUNICODE /D_UNICODE "{1}" "{2}" /link /OUT:"{3}"' -f $vcvars, $cpp, $def, $dll
+& $env:ComSpec /d /s /c $compile
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dll)) { throw "ExplorerCommand.dll build failed." }
+
+Copy-Item (Join-Path $nativeDir 'AppxManifest.xml') (Join-Path $publishDir 'AppxManifest.xml') -Force
+Copy-Item (Join-Path $nativeDir 'register.ps1') (Join-Path $publishDir 'Register-ExplorerExtension.ps1') -Force
+Copy-Item (Join-Path $root 'app.ico') (Join-Path $publishDir 'app.ico') -Force
+$manifestPath = Join-Path $publishDir 'AppxManifest.xml'
+$manifestText = Get-Content $manifestPath -Raw
+$manifestText = [regex]::Replace($manifestText, '(?<=<Identity Name="ProtagonistLabs.FileLabs" Publisher="CN=Protagonist Labs" Version=")[^"]+', "$version.0", 1)
+Set-Content -Path $manifestPath -Value $manifestText -Encoding UTF8
 
 $size = (Get-ChildItem $publishDir -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB
 Write-Host ("  published: {0:N0} MB in dist\app" -f $size) -ForegroundColor DarkGray
