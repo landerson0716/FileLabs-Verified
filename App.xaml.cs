@@ -25,7 +25,9 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        if (Running)
+        bool backgroundTransfer = args.Any(a => a.StartsWith("--explorer-background-", StringComparison.Ordinal))
+            || args.Length > 0 && args[0] is "copy" or "move";
+        if (Running && !backgroundTransfer)
         {
             AllowSetForegroundWindow(-1);
             if (args.Any(a => a.StartsWith("--explorer-", StringComparison.Ordinal)))
@@ -96,6 +98,7 @@ public partial class App : Application
     // `FileLabs.exe --selftest`: runs the Ferry engine on real files in a temp dir, exit code 0 = pass.
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (TryStartBackgroundTransfer(e.Args)) return;
         if (e.Args.Contains("--integrity-selftest")) { Shutdown(IntegritySelfTest()); return; }
         if (e.Args.Contains("--verification-selftest")) { Shutdown(VerificationSelfTest()); return; }
         if (e.Args.Contains("--selftest")) { Shutdown(SelfTest()); return; }
@@ -169,6 +172,94 @@ public partial class App : Application
             Dispatcher.BeginInvoke(() => DispatchExplorerCommand(window, e.Args));
     }
 
+    bool TryStartBackgroundTransfer(string[] args)
+    {
+        string action = null;
+        int start = 0;
+        if (args.Any(a => a.StartsWith("--explorer-background-", StringComparison.Ordinal)))
+        {
+            int marker = Array.FindIndex(args, a => a.StartsWith("--explorer-background-", StringComparison.Ordinal));
+            action = args[marker]["--explorer-background-".Length..];
+            start = marker + 1;
+        }
+        else if (args.Length > 0 && args[0] is "copy" or "move")
+        {
+            action = args[0];
+            start = 1;
+        }
+        if (action is not ("copy" or "move")) return false;
+
+        Settings.Load();
+        var sources = new List<string>();
+        string target = null;
+        var candidates = args.Skip(start).ToList();
+        foreach (string raw in candidates)
+        {
+            string arg = raw.Trim().Trim('"');
+            if (arg.StartsWith("/to=", StringComparison.OrdinalIgnoreCase) ||
+                arg.StartsWith("--to=", StringComparison.OrdinalIgnoreCase) ||
+                arg.StartsWith("/target=", StringComparison.OrdinalIgnoreCase) ||
+                arg.StartsWith("--target=", StringComparison.OrdinalIgnoreCase))
+            {
+                target = arg[(arg.IndexOf('=') + 1)..].Trim('"');
+                continue;
+            }
+
+            bool listMarker = arg.StartsWith("*", StringComparison.Ordinal);
+            string path = listMarker ? arg[1..].Trim('"') : arg;
+            bool teracopyList = path.Equals(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TeraCopy", "FileList.dat"), StringComparison.OrdinalIgnoreCase);
+            if (File.Exists(path) && (listMarker || teracopyList))
+            {
+                try
+                {
+                    foreach (string line in File.ReadLines(path))
+                    {
+                        string item = line.Trim().Trim('"');
+                        if (item.Length > 0 && (File.Exists(item) || Directory.Exists(item))) sources.Add(item);
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                continue;
+            }
+            if (File.Exists(path) || Directory.Exists(path)) sources.Add(path);
+            else if (Directory.Exists(arg)) target = arg;
+        }
+
+        // TeraCopy PasteMenu passes the target as the last plain argument after *"{list}".
+        if (target == null && candidates.Count >= 2)
+        {
+            string last = candidates[^1].Trim().Trim('"');
+            if (Directory.Exists(last) && (last.StartsWith("/", StringComparison.Ordinal) || last.Contains(':') || last.StartsWith("\\\\")))
+                target = last;
+        }
+        sources = sources.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (sources.Count == 0) { Shutdown(2); return true; }
+
+        if (string.IsNullOrWhiteSpace(target))
+        {
+            using var picker = new System.Windows.Forms.FolderBrowserDialog
+            {
+                Description = action == "move" ? "Choose where File Labs should move the selected items" : "Choose where File Labs should copy the selected items",
+                UseDescriptionForTitle = true,
+                ShowNewFolderButton = true
+            };
+            if (picker.ShowDialog() != System.Windows.Forms.DialogResult.OK) { Shutdown(0); return true; }
+            target = picker.SelectedPath;
+        }
+        if (!Directory.Exists(target)) { Shutdown(3); return true; }
+
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var job = Ferry.Submit(sources, target, action == "move", conflictChoice: Choice.Rename);
+        Ferry.Finished += OnBackgroundTransferFinished;
+        return true;
+    }
+
+    void OnBackgroundTransferFinished(Job job)
+    {
+        Ferry.Finished -= OnBackgroundTransferFinished;
+        Dispatcher.BeginInvoke(() => Shutdown(job.Phase == Phase.Done ? 0 : 1));
+    }
+
     static void DispatchExplorerCommand(MainWindow window, string[] args)
     {
         int marker = Array.FindIndex(args, a => a.StartsWith("--explorer-", StringComparison.Ordinal));
@@ -182,10 +273,12 @@ public partial class App : Application
         var paths = new List<string>();
         foreach (string arg in sourceArgs)
         {
-            if (arg.StartsWith("*", StringComparison.Ordinal) && File.Exists(arg[1..]))
+            string listPath = arg.StartsWith("*", StringComparison.Ordinal) ? arg[1..].Trim('"') : arg.Trim('"');
+            bool isTeraCopyList = listPath.Equals(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TeraCopy", "FileList.dat"), StringComparison.OrdinalIgnoreCase);
+            if (File.Exists(listPath) && (arg.StartsWith("*", StringComparison.Ordinal) || isTeraCopyList))
             {
-                try { paths.AddRange(File.ReadAllLines(arg[1..]).Select(x => x.Trim().Trim('"')).Where(x => File.Exists(x) || Directory.Exists(x))); }
-                catch (IOException) { }
+                try { paths.AddRange(File.ReadLines(listPath).Select(x => x.Trim().Trim('"')).Where(x => File.Exists(x) || Directory.Exists(x))); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
             else if (File.Exists(arg) || Directory.Exists(arg)) paths.Add(arg);
         }
