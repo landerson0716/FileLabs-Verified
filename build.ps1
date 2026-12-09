@@ -43,27 +43,7 @@ $compile = 'call "{0}" >nul && cl.exe /nologo /LD /EHsc /std:c++17 /DUNICODE /D_
 & $env:ComSpec /d /s /c $compile
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dll)) { throw "ExplorerCommand.dll build failed." }
 
-Copy-Item (Join-Path $nativeDir 'AppxManifest.xml') (Join-Path $publishDir 'AppxManifest.xml') -Force
-Copy-Item (Join-Path $nativeDir 'register.ps1') (Join-Path $publishDir 'Register-ExplorerExtension.ps1') -Force
 Copy-Item (Join-Path $root 'app.ico') (Join-Path $publishDir 'app.ico') -Force
-# AppX manifests accept PNG/JPEG package logos, not ICO files. Keep the ICO for
-# the desktop executable, and generate the PNG assets required by the package.
-Add-Type -AssemblyName System.Drawing
-$icon = [System.Drawing.Icon]::new((Join-Path $root 'app.ico'))
-try {
-    $bitmap = $icon.ToBitmap()
-    try {
-        $logoPath = Join-Path $publishDir 'app.png'
-        $bitmap.Save($logoPath, [System.Drawing.Imaging.ImageFormat]::Png)
-    }
-    finally { $bitmap.Dispose() }
-}
-finally { $icon.Dispose() }
-if (-not (Test-Path (Join-Path $publishDir 'app.png'))) { throw "Failed to create the PNG package logo." }
-$manifestPath = Join-Path $publishDir 'AppxManifest.xml'
-$manifestText = Get-Content $manifestPath -Raw
-$manifestText = [regex]::Replace($manifestText, '(?<=<Identity Name="ProtagonistLabs.FileLabs" Publisher="CN=Protagonist Labs" Version=")[^"]+', "$version.0", 1)
-Set-Content -Path $manifestPath -Value $manifestText -Encoding UTF8
 
 $size = (Get-ChildItem $publishDir -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB
 Write-Host ("  published: {0:N0} MB in dist\app" -f $size) -ForegroundColor DarkGray
