@@ -47,7 +47,6 @@ internal static class ExplorerIntegration
         using (var key = Registry.CurrentUser.CreateSubKey(hashRoot))
         {
             key.SetValue("MUIVerb", "Calculate hashes with FileLabs");
-            key.SetValue("SubCommands", "");
             key.SetValue("Icon", exe);
             key.SetValue("MultiSelectModel", "Single");
         }
