@@ -99,11 +99,19 @@ public partial class App : Application
     // `FileLabs.exe --selftest`: runs the Ferry engine on real files in a temp dir, exit code 0 = pass.
     protected override void OnStartup(StartupEventArgs e)
     {
-        if (TryStartBackgroundTransfer(e.Args)) return;
-        if (e.Args.Any(a => a.Equals("--explorer-hash", StringComparison.Ordinal)))
+        // Initialise WPF before showing any Explorer-launched picker or utility window.
+        base.OnStartup(e);
+        try
         {
-            base.OnStartup(e);
+            if (TryStartBackgroundTransfer(e.Args)) return;
             if (TryStartExplorerHash(e.Args)) return;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("File Labs could not start the requested Explorer action.\\n\\n" + ex.Message,
+                "File Labs", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+            return;
         }
         if (e.Args.Contains("--integrity-selftest")) { Shutdown(IntegritySelfTest()); return; }
         if (e.Args.Contains("--verification-selftest")) { Shutdown(VerificationSelfTest()); return; }
@@ -170,7 +178,6 @@ public partial class App : Application
         var sizeSaver = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(2) };
         sizeSaver.Tick += (_, _) => Task.Run(SizeCache.SaveIfChanged); // off the UI thread: up to 50 000 lines
         sizeSaver.Start();
-        base.OnStartup(e);
         var window = new MainWindow(); // opened here, not via StartupUri, so --agent etc. never build it
         if (hidden) window.PrepareHiddenStart();
         window.Show();
