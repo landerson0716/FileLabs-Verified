@@ -252,7 +252,7 @@ public static class Ferry
                     var stem = Path.Combine(job.Destination, $"FileLabs-Transfer-{stamp}-{Guid.NewGuid().ToString("N")[..8]}");
                     var report = new TransferReport(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown", job.StartedUtc, DateTime.UtcNow, job.IsMove ? "Move" : "Copy",
                         job.Destination, job.VerifyAlgorithm, overall, reported.Count, job.FailedFiles, job.SkippedFiles, reported, job.Errors.ToList());
-                    VerificationService.WriteTransferReport(report, stem + ".html", stem + ".json");
+                    VerificationService.WriteTransferReport(report, stem + ".html");
                     job.Notes.Enqueue("Transfer report saved: " + Path.GetFileName(stem) + ".html");
                 }
             }
