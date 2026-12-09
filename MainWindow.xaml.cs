@@ -1210,7 +1210,7 @@ public partial class MainWindow : Window
     /// writes down each arrival as it happens, for Undo after a crash (FileOps.ReadJournal); off for Undo's own moves.
     internal void RunExplorerCommand(string action, string[] paths, string target = null)
     {
-        if (paths.Length == 0) { Close(); return; }
+        if (paths.Length == 0) return;
         if (action.StartsWith("hash|", StringComparison.Ordinal))
         {
             string[] files = paths.Where(File.Exists).ToArray();
@@ -1218,7 +1218,7 @@ public partial class MainWindow : Window
             if (files.Length == 0 || !HashingWindow.Algorithms.Contains(algorithm))
             {
                 MessageBox.Show(this, "Select one or more files and a supported hash algorithm.", "FileLabs", MessageBoxButton.OK, MessageBoxImage.Information);
-                Close(); return;
+                return;
             }
             new HashingWindow(this, files, algorithm).Show();
             return;
@@ -1234,13 +1234,13 @@ public partial class MainWindow : Window
                 UseDescriptionForTitle = true,
                 ShowNewFolderButton = true
             };
-            if (picker.ShowDialog() != System.Windows.Forms.DialogResult.OK) { Close(); return; }
+            if (picker.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
             target = picker.SelectedPath;
         }
         if (!Directory.Exists(target))
         {
             MessageBox.Show(this, "The destination folder does not exist.", "File Labs", MessageBoxButton.OK, MessageBoxImage.Warning);
-            Close(); return;
+            return;
         }
         var job = Submit(paths.ToList(), target, move);
         if (job == null && IsVisible) Status.Text = "Transfer handed to Windows or cancelled";
