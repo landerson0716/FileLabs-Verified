@@ -31,6 +31,7 @@ public class Job : INotifyPropertyChanged
     public readonly System.Collections.Concurrent.ConcurrentQueue<TransferFileRecord> ReportFiles = new();
     public readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Source, string Target, string Outcome)> VerificationResults = new(StringComparer.OrdinalIgnoreCase);
     public bool Parallel { get; init; } // Settings → Transfers: small files several at once, where the drives take it well
+    public Choice? AutomaticConflictChoice { get; init; }
     public IReadOnlyDictionary<string, string> Names { get; init; } // source → the exact name it gets there (Undo puts back original names)
     public string Journal { get; internal set; } // where each arrival is written down as it happens, so a crash doesn't lose what Undo needs
 
@@ -191,9 +192,9 @@ public static class Ferry
     public static event Action<Job> Finished;
 
     // Same destination volume → runs after the previous job there; other volumes run in parallel.
-    public static Job Submit(IEnumerable<string> sources, string destination, bool move, IReadOnlyDictionary<string, string> names = null, string journal = null)
+    public static Job Submit(IEnumerable<string> sources, string destination, bool move, IReadOnlyDictionary<string, string> names = null, string journal = null, Choice? conflictChoice = null)
     {
-        var job = new Job { Sources = sources.ToList(), Destination = destination, IsMove = move, Verify = Settings.Verify, VerifyAlgorithm = Settings.VerifyAlgorithm, Parallel = Settings.ParallelCopy, Names = names, Journal = journal };
+        var job = new Job { Sources = sources.ToList(), Destination = destination, IsMove = move, Verify = Settings.Verify, VerifyAlgorithm = Settings.VerifyAlgorithm, Parallel = Settings.ParallelCopy, Names = names, Journal = journal, AutomaticConflictChoice = conflictChoice };
         var lane = Path.GetPathRoot(destination);
         lock (lanes)
         {
@@ -217,8 +218,9 @@ public static class Ferry
             {
                 job.Conflicts = plan.Conflicts;
                 job.Phase = Phase.Conflicts;
-                if (job.WaitForResolution() is not { } c) { job.Phase = Phase.Cancelled; return; }
-                choice = c;
+                if (job.AutomaticConflictChoice is { } automatic) choice = automatic;
+                else if (job.WaitForResolution() is not { } c) { job.Phase = Phase.Cancelled; return; }
+                else choice = c;
             }
             job.Phase = Phase.Copying;
             Transfer(job, plan, choice);
