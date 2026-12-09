@@ -1208,7 +1208,7 @@ public partial class MainWindow : Window
     /// folder, say) is confirmed first, naming where it all goes. Off where gathering is the point (Drop bin, Undo).
     /// `names`: the exact name each source gets there (Undo, putting back names changed by Keep both). `journal`: Ferry
     /// writes down each arrival as it happens, for Undo after a crash (FileOps.ReadJournal); off for Undo's own moves.
-    internal void RunExplorerCommand(string action, string[] paths)
+    internal void RunExplorerCommand(string action, string[] paths, string target = null)
     {
         if (paths.Length == 0) { Close(); return; }
         if (action.StartsWith("hash|", StringComparison.Ordinal))
@@ -1223,15 +1223,26 @@ public partial class MainWindow : Window
             new HashingWindow(this, files, algorithm).Show();
             return;
         }
-        if (action is not ("copy" or "move")) { Close(); return; }
-        using var picker = new System.Windows.Forms.FolderBrowserDialog
+        bool move = action is "move" or "move-to";
+        bool copy = action is "copy" or "copy-to";
+        if (!copy && !move) { Close(); return; }
+        if (string.IsNullOrWhiteSpace(target))
         {
-            Description = action == "copy" ? "Choose where FileLabs should copy the selected items" : "Choose where FileLabs should move the selected items",
-            UseDescriptionForTitle = true,
-            ShowNewFolderButton = true
-        };
-        if (picker.ShowDialog() != System.Windows.Forms.DialogResult.OK) { Close(); return; }
-        var job = Submit(paths.ToList(), picker.SelectedPath, action == "move");
+            using var picker = new System.Windows.Forms.FolderBrowserDialog
+            {
+                Description = move ? "Choose where FileLabs should move the selected items" : "Choose where FileLabs should copy the selected items",
+                UseDescriptionForTitle = true,
+                ShowNewFolderButton = true
+            };
+            if (picker.ShowDialog() != System.Windows.Forms.DialogResult.OK) { Close(); return; }
+            target = picker.SelectedPath;
+        }
+        if (!Directory.Exists(target))
+        {
+            MessageBox.Show(this, "The destination folder does not exist.", "File Labs", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Close(); return;
+        }
+        var job = Submit(paths.ToList(), target, move);
         if (job == null && IsVisible) Status.Text = "Transfer handed to Windows or cancelled";
         if (Settings.TransfersShow == "window") ShowTransfers(activate: true);
         Activate();
