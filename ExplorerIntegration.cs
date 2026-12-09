@@ -90,7 +90,10 @@ internal static class ExplorerIntegration
         foreach (string path in new[] {
             Classes + @"\*\shell\FileLabs.Copy", Classes + @"\*\shell\FileLabs.Move",
             Classes + @"\Directory\shell\FileLabs.Copy", Classes + @"\Directory\shell\FileLabs.Move",
-            Classes + @"\*\shell\FileLabs.Hash"
+            Classes + @"\*\shell\FileLabs.Hash",
+            Classes + @"\CLSID\" + CopyClsid + @"\InprocServer32",
+            Classes + @"\CLSID\" + MoveClsid + @"\InprocServer32",
+            Classes + @"\CLSID\" + HashClsid + @"\InprocServer32"
         }) Registry.CurrentUser.DeleteSubKeyTree(path, false);
     }
 }
