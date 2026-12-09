@@ -100,7 +100,11 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         if (TryStartBackgroundTransfer(e.Args)) return;
-        if (TryStartExplorerHash(e.Args)) return;
+        if (e.Args.Any(a => a.Equals("--explorer-hash", StringComparison.Ordinal)))
+        {
+            base.OnStartup(e);
+            if (TryStartExplorerHash(e.Args)) return;
+        }
         if (e.Args.Contains("--integrity-selftest")) { Shutdown(IntegritySelfTest()); return; }
         if (e.Args.Contains("--verification-selftest")) { Shutdown(VerificationSelfTest()); return; }
         if (e.Args.Contains("--selftest")) { Shutdown(SelfTest()); return; }
