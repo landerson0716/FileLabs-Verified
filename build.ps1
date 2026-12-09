@@ -43,7 +43,17 @@ $compile = 'call "{0}" >nul && cl.exe /nologo /LD /EHsc /std:c++17 /DUNICODE /D_
 & $env:ComSpec /d /s /c $compile
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dll)) { throw "ExplorerCommand.dll build failed." }
 
+Copy-Item (Join-Path $nativeDir 'AppxManifest.xml') (Join-Path $publishDir 'AppxManifest.xml') -Force
+Copy-Item (Join-Path $nativeDir 'register.ps1') (Join-Path $publishDir 'Register-ExplorerExtension.ps1') -Force
 Copy-Item (Join-Path $root 'app.ico') (Join-Path $publishDir 'app.ico') -Force
+Add-Type -AssemblyName System.Drawing
+$icon = [System.Drawing.Icon]::new((Join-Path $root 'app.ico'))
+try { $bitmap = $icon.ToBitmap(); try { $bitmap.Save((Join-Path $publishDir 'app.png'), [System.Drawing.Imaging.ImageFormat]::Png) } finally { $bitmap.Dispose() } }
+finally { $icon.Dispose() }
+$manifestText = Get-Content (Join-Path $publishDir 'AppxManifest.xml') -Raw
+$manifestText = [regex]::Replace($manifestText, '(?<=<Identity Name="ProtagonistLabs.FileLabs" Publisher="CN=Protagonist Labs" Version=")[^"]+', "$version.0", 1)
+Set-Content -Path (Join-Path $publishDir 'AppxManifest.xml') -Value $manifestText -Encoding UTF8
+
 
 $size = (Get-ChildItem $publishDir -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB
 Write-Host ("  published: {0:N0} MB in dist\app" -f $size) -ForegroundColor DarkGray
