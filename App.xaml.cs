@@ -27,7 +27,8 @@ static class Program
     {
         bool backgroundTransfer = args.Any(a => a.StartsWith("--explorer-background-", StringComparison.Ordinal))
             || args.Length > 0 && args[0] is "copy" or "move";
-        if (Running && !backgroundTransfer)
+        bool standaloneExplorerHash = args.Any(a => a.Equals("--explorer-hash", StringComparison.Ordinal));
+        if (Running && !backgroundTransfer && !standaloneExplorerHash)
         {
             AllowSetForegroundWindow(-1);
             if (args.Any(a => a.StartsWith("--explorer-", StringComparison.Ordinal)))
@@ -99,6 +100,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         if (TryStartBackgroundTransfer(e.Args)) return;
+        if (TryStartExplorerHash(e.Args)) return;
         if (e.Args.Contains("--integrity-selftest")) { Shutdown(IntegritySelfTest()); return; }
         if (e.Args.Contains("--verification-selftest")) { Shutdown(VerificationSelfTest()); return; }
         if (e.Args.Contains("--selftest")) { Shutdown(SelfTest()); return; }
@@ -266,6 +268,52 @@ public partial class App : Application
     {
         Ferry.Finished -= OnBackgroundTransferFinished;
         Dispatcher.BeginInvoke(() => Shutdown(job.Phase == Phase.Done ? 0 : 1));
+    }
+
+    bool TryStartExplorerHash(string[] args)
+    {
+        int marker = Array.FindIndex(args, a => a.Equals("--explorer-hash", StringComparison.Ordinal));
+        if (marker < 0) return false;
+        if (marker + 1 >= args.Length) { Shutdown(2); return true; }
+
+        string algorithm = args[marker + 1].Trim().Trim('"');
+        if (!HashingWindow.Algorithms.Contains(algorithm, StringComparer.Ordinal))
+        {
+            Shutdown(2);
+            return true;
+        }
+
+        var files = new List<string>();
+        foreach (string raw in args.Skip(marker + 2))
+        {
+            string arg = raw.Trim().Trim('"');
+            bool listMarker = arg.StartsWith("*", StringComparison.Ordinal);
+            string path = listMarker ? arg[1..].Trim('"') : arg;
+            bool teracopyList = path.Equals(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TeraCopy", "FileList.dat"), StringComparison.OrdinalIgnoreCase);
+            if (File.Exists(path) && (listMarker || teracopyList))
+            {
+                try
+                {
+                    foreach (string line in File.ReadLines(path))
+                    {
+                        string item = line.Trim().Trim('"');
+                        if (File.Exists(item)) files.Add(item);
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            else if (File.Exists(path)) files.Add(path);
+        }
+
+        files = files.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (files.Count == 0) { Shutdown(2); return true; }
+
+        ShutdownMode = ShutdownMode.OnLastWindowClose;
+        var window = new HashingWindow(null, files, algorithm);
+        MainWindow = window;
+        window.Show();
+        window.Activate();
+        return true;
     }
 
     static void DispatchExplorerCommand(MainWindow window, string[] args)
