@@ -441,7 +441,7 @@ public static class Ferry
         bool together = job.Parallel && !plan.InBatch && Fast(job.Destination) && job.Sources.All(Fast);
         var small = together ? work.Where(w => w.File.Size < ParallelBelow).ToList() : new();
         if (small.Count > 1)
-            System.Threading.Tasks.Parallel.ForEach(small, new ParallelOptions { MaxDegreeOfParallelism = ParallelWays }, (w, state) => { if (job.IsCancelled) state.Stop(); else One(w); });
+            System.Threading.Tasks.Parallel.ForEach(small, new ParallelOptions { MaxDegreeOfParallelism = ParallelWaysFor(job) }, (w, state) => { if (job.IsCancelled) state.Stop(); else One(w); });
         foreach (var w in small.Count > 1 ? work.Except(small) : work)
         {
             if (job.IsCancelled) return;
@@ -572,8 +572,21 @@ public static class Ferry
 
     // ---- several at once: on which drives ----
     internal const long ParallelBelow = 16L * 1024 * 1024;
-    internal const int ParallelWays = 4; // ponytail: fixed; measured on NVMe and a 1 GbE NAS, tune per drive if it ever matters
+    internal const int LocalParallelWays = 4;
+    internal const int NetworkParallelWays = 8; // O:→P: benchmark: 8 workers materially improved small/mixed workloads; 16 did not reliably help.
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> fast = new(StringComparer.OrdinalIgnoreCase);
+
+    /// Use a higher lane count when either end is a network share. Local SSD transfers retain the existing four-worker limit.
+    /// This is deliberately a conservative per-job choice; large files still travel one at a time.
+    static int ParallelWaysFor(Job job) =>
+        IsNetworkPath(job.Destination) || job.Sources.Any(IsNetworkPath) ? NetworkParallelWays : LocalParallelWays;
+
+    static bool IsNetworkPath(string path)
+    {
+        if (path.StartsWith(@"\\\\", StringComparison.Ordinal)) return true;
+        try { return new DriveInfo(Path.GetPathRoot(path)).DriveType == DriveType.Network; }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { return false; }
+    }
 
     /// A network path, or a drive Windows says has no seek penalty (SSD, NVMe). A spinning disk, or one Windows won't
     /// say about, is not.
