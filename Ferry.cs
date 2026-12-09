@@ -583,7 +583,7 @@ public static class Ferry
 
     static bool IsNetworkPath(string path)
     {
-        if (path.StartsWith(@"\\\\", StringComparison.Ordinal)) return true;
+        if (path.StartsWith(@"\\", StringComparison.Ordinal)) return true;
         try { return new DriveInfo(Path.GetPathRoot(path)).DriveType == DriveType.Network; }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { return false; }
     }
