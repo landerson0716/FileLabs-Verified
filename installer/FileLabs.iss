@@ -72,6 +72,7 @@ Filename: "{app}\{#AppExe}"; Parameters: "--installed"; Flags: runhidden waitunt
 ; The app writes the keys itself (same code as the Settings switch), pointing at the installed exe.
 Filename: "{app}\{#AppExe}"; Parameters: "--set-default"; StatusMsg: "Setting File Labs as the default file manager..."; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: defaultfm
 ; Trust the package signing certificate at machine scope, then register the signed sparse package for this user.
+Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f Root ""{app}\FileLabs-PackageSigning.cer"""; Flags: runhidden waituntilterminated
 Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f TrustedPeople ""{app}\FileLabs-PackageSigning.cer"""; Flags: runhidden waituntilterminated
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Register-ExplorerExtension.ps1"" -Action Install"; Flags: runhidden waituntilterminated runasoriginaluser
 ; Also register the classic commands as a fallback under Show more options.
