@@ -56,7 +56,7 @@ Set-Content -Path (Join-Path $publishDir 'AppxManifest.xml') -Value $manifestTex
 
 # Build a sparse MSIX to give the unpackaged desktop app package identity for
 # Windows 11's modern IExplorerCommand context-menu extension.
-$kitRoot = Join-Path \${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+$kitRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
 $makeappx = Get-ChildItem $kitRoot -Filter MakeAppx.exe -Recurse | Sort-Object FullName -Descending | Select-Object -First 1
 $signtool = Get-ChildItem $kitRoot -Filter SignTool.exe -Recurse | Sort-Object FullName -Descending | Select-Object -First 1
 if (-not $makeappx -or -not $signtool) { throw "Windows SDK MakeAppx.exe and SignTool.exe are required." }
