@@ -153,11 +153,24 @@ jobs:
           $cerPath = Join-Path $PWD 'dist/app/FileLabs-PackageSigning.cer'
           Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $password | Out-Null
           Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
-          Import-Certificate -FilePath $cerPath -CertStoreLocation 'Cert:\CurrentUser\TrustedPeople' | Out-Null
-          Import-Certificate -FilePath $cerPath -CertStoreLocation 'Cert:\CurrentUser\Root' | Out-Null
           "FILELABS_PFX=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "FILELABS_CERT_PASSWORD=$passwordText" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          Write-Host "Certificate generated. Thumbprint: $($cert.Thumbprint)"
+          "FILELABS_CERT=$cerPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "FILELABS_CERT_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Certificate exported. Thumbprint: $($cert.Thumbprint)"
+
+      - name: Trust package signing certificate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Write-Host 'Adding temporary signing certificate to the current-user trust stores.'
+          & certutil.exe -user -addstore -f Root $env:FILELABS_CERT
+          if ($LASTEXITCODE -ne 0) { throw "Adding certificate to Root store failed (exit $LASTEXITCODE)." }
+          & certutil.exe -user -addstore -f TrustedPeople $env:FILELABS_CERT
+          if ($LASTEXITCODE -ne 0) { throw "Adding certificate to TrustedPeople store failed (exit $LASTEXITCODE)." }
+          $trusted = Get-ChildItem Cert:\CurrentUser\Root | Where-Object Thumbprint -eq $env:FILELABS_CERT_THUMBPRINT
+          if (-not $trusted) { throw 'Signing certificate was not found in the current-user Root store after import.' }
+          Write-Host 'Signing certificate is present in the Root trust store.'
 
       - name: Sign sparse MSIX package
         shell: pwsh
