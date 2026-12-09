@@ -28,7 +28,7 @@ internal static class ExplorerIntegration
             key.SetValue("MUIVerb", "Calculate hashes with FileLabs");
             key.SetValue("SubCommands", "");
             key.SetValue("Icon", exe);
-            key.SetValue("MultiSelectModel", "Player");
+            key.SetValue("MultiSelectModel", "Single");
         }
         using (var shell = Registry.CurrentUser.CreateSubKey(hashRoot + @"\shell"))
         {
@@ -43,7 +43,7 @@ internal static class ExplorerIntegration
         using var key = Registry.CurrentUser.CreateSubKey(keyPath);
         key.SetValue("", label);
         key.SetValue("Icon", Environment.ProcessPath ?? "FileLabs.exe");
-        key.SetValue("MultiSelectModel", "Player");
+        key.SetValue("MultiSelectModel", "Single");
         using var cmd = Registry.CurrentUser.CreateSubKey(keyPath + @"\command");
         cmd.SetValue("", command);
     }
