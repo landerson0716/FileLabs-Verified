@@ -363,13 +363,12 @@ public partial class App : Application
             var unsafeResult = VerificationService.VerifyManifest(unsafePath, folder);
             Check(unsafeResult.Unreadable == 1 && !unsafeResult.Passed, "path traversal is rejected");
             string html = Path.Combine(root, "transfer.html");
-            string json = Path.Combine(root, "transfer.json");
             var report = new TransferReport(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
                 DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow, "Copy", folder, "SHA-256", "VERIFIED", 1, 0, 0,
                 new List<TransferFileRecord> { new("one.txt", one, one, 5, DateTime.UtcNow, "MATCH", "abc", "abc") }, new List<string>());
-            VerificationService.WriteTransferReport(report, html, json);
-            Check(File.Exists(html) && File.Exists(json) && File.ReadAllText(html).Contains("Source digest")
-                && File.ReadAllText(json).Contains("DestinationPath"), "HTML and JSON transfer reports are written");
+            VerificationService.WriteTransferReport(report, html);
+            Check(File.Exists(html) && !File.Exists(Path.Combine(root, "transfer.json"))
+                && File.ReadAllText(html).Contains("Source digest"), "HTML-only transfer report is written");
             string folderReport = Path.Combine(root, "folder-report.html");
             VerificationService.WriteFolderReport(unsafeResult, folderReport);
             Check(File.Exists(folderReport) && File.ReadAllText(folderReport).Contains("NOT VERIFIED"), "failed folder report is written");
@@ -421,14 +420,13 @@ public partial class App : Application
             if (result.Unreadable != 1 || result.Passed) throw new Exception("Path traversal was not rejected");
 
             string htmlPath = Path.Combine(testRoot, "transfer-report.html");
-            string jsonPath = Path.Combine(testRoot, "transfer-report.json");
             var report = new TransferReport(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
                 DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow, "Copy", testFolder, "SHA-256", "VERIFIED", 1, 0, 0,
                 new List<TransferFileRecord> { new("first.txt", firstFile, firstFile, 14, DateTime.UtcNow, "MATCH", "abc", "abc") }, new List<string>());
-            VerificationService.WriteTransferReport(report, htmlPath, jsonPath);
+            VerificationService.WriteTransferReport(report, htmlPath);
             if (!File.Exists(htmlPath) || !File.ReadAllText(htmlPath).Contains("Source digest") ||
-                !File.Exists(jsonPath) || !File.ReadAllText(jsonPath).Contains("DestinationPath"))
-                throw new Exception("HTML/JSON transfer report content is incomplete");
+                File.Exists(Path.Combine(testRoot, "transfer-report.json")))
+                throw new Exception("HTML-only transfer report content is incomplete");
 
             string folderReportPath = Path.Combine(testRoot, "folder-report.html");
             VerificationService.WriteFolderReport(result, folderReportPath);
@@ -1196,15 +1194,13 @@ public partial class App : Application
             Check(unsafeResult.Unreadable == 1 && !unsafeResult.Passed, "manifest: path traversal is rejected");
 
             var reportHtml = Path.Combine(root, "transfer-report.html");
-            var reportJson = Path.Combine(root, "transfer-report.json");
             var transferReport = new TransferReport(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
                 DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow, "Copy", integrity, "SHA-256", "VERIFIED", 1, 0, 0,
                 new List<TransferFileRecord> { new("one.txt", integrityOne, integrityOne, 12, DateTime.UtcNow, "MATCH", "abc123", "abc123") },
                 new List<string>());
-            VerificationService.WriteTransferReport(transferReport, reportHtml, reportJson);
-            Check(File.Exists(reportHtml) && File.Exists(reportJson)
-                  && File.ReadAllText(reportHtml).Contains("Source digest")
-                  && File.ReadAllText(reportJson).Contains("DestinationPath"), "transfer reports: HTML and JSON include file details");
+            VerificationService.WriteTransferReport(transferReport, reportHtml);
+            Check(File.Exists(reportHtml) && !File.Exists(Path.Combine(root, "transfer-report.json"))
+                  && File.ReadAllText(reportHtml).Contains("Source digest"), "transfer reports: HTML-only report includes file details");
             var folderReport = Path.Combine(root, "folder-report.html");
             VerificationService.WriteFolderReport(checkedFolder, folderReport);
             Check(File.Exists(folderReport) && File.ReadAllText(folderReport).Contains("NOT VERIFIED"), "folder report: records failed verification outcome");
