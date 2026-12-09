@@ -11,12 +11,14 @@ if ($Action -eq 'Remove') {
     $certificatePath = Join-Path $installRoot 'FileLabs-PackageSigning.cer'
     if (Test-Path $certificatePath) {
         $certificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($certificatePath)
-        $store = [System.Security.Cryptography.X509Certificates.X509Store]::new('TrustedPeople', 'LocalMachine')
-        try {
-            $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
-            $matches = $store.Certificates.Find([System.Security.Cryptography.X509Certificates.X509FindType]::FindByThumbprint, $certificate.Thumbprint, $false)
-            foreach ($match in $matches) { $store.Remove($match) }
-        } finally { $store.Close() }
+        foreach ($storeName in @('TrustedPeople', 'Root')) {
+            $store = [System.Security.Cryptography.X509Certificates.X509Store]::new($storeName, 'LocalMachine')
+            try {
+                $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+                $matches = $store.Certificates.Find([System.Security.Cryptography.X509Certificates.X509FindType]::FindByThumbprint, $certificate.Thumbprint, $false)
+                foreach ($match in $matches) { $store.Remove($match) }
+            } finally { $store.Close() }
+        }
     }
     "Removed File Labs Explorer package registration: $(Get-Date -Format o)" | Out-File $logPath -Encoding utf8
     exit 0
