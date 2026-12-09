@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using System.IO.Pipes;
+using System.Text.Json;
 using System.Windows;
 
 namespace FileExplorer;
@@ -24,11 +25,14 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        if (!args.Any(a => a.StartsWith("--")) && Running)
+        if (Running)
         {
-            AllowSetForegroundWindow(-1); // we were just launched by the user, so we may pass focus on
-            if (HandOff(PathArg(args))) return;
-            // the running window didn't answer (hung or closing): start normally
+            AllowSetForegroundWindow(-1);
+            if (args.Any(a => a.StartsWith("--explorer-", StringComparison.Ordinal)))
+            {
+                if (HandOffExplorer(args)) return;
+            }
+            else if (!args.Any(a => a.StartsWith("--")) && HandOff(PathArg(args))) return;
         }
         App.Main();
     }
@@ -64,6 +68,19 @@ static class Program
             pipe.Connect(3000);
             using var w = new StreamWriter(pipe);
             w.WriteLine(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException) { return false; }
+    }
+
+    internal static bool HandOffExplorer(string[] args)
+    {
+        try
+        {
+            using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.Out);
+            pipe.Connect(3000);
+            using var w = new StreamWriter(pipe);
+            w.WriteLine(JsonSerializer.Serialize(args));
             return true;
         }
         catch (Exception ex) when (ex is TimeoutException or IOException) { return false; }
@@ -149,26 +166,30 @@ public partial class App : Application
         if (hidden) window.PrepareHiddenStart();
         window.Show();
         if (e.Args.Any(a => a.StartsWith("--explorer-")))
+            Dispatcher.BeginInvoke(() => DispatchExplorerCommand(window, e.Args));
+    }
+
+    static void DispatchExplorerCommand(MainWindow window, string[] args)
+    {
+        int marker = Array.FindIndex(args, a => a.StartsWith("--explorer-", StringComparison.Ordinal));
+        if (marker < 0) return;
+        string action = args[marker]["--explorer-".Length..];
+        int pathStart = marker + 1;
+        if (action == "hash" && pathStart < args.Length) action += "|" + args[pathStart++];
+        bool fixedTarget = action is "copy-to" or "move-to";
+        string target = fixedTarget && args.Length > pathStart ? args[^1] : null;
+        var sourceArgs = fixedTarget && target != null ? args.Skip(pathStart).Take(args.Length - pathStart - 1) : args.Skip(pathStart);
+        var paths = new List<string>();
+        foreach (string arg in sourceArgs)
         {
-            int marker = Array.FindIndex(e.Args, a => a.StartsWith("--explorer-"));
-            string action = e.Args[marker]["--explorer-".Length..];
-            int pathStart = marker + 1;
-            if (action == "hash" && pathStart < e.Args.Length)
+            if (arg.StartsWith("*", StringComparison.Ordinal) && File.Exists(arg[1..]))
             {
-                action += "|" + e.Args[pathStart];
-                pathStart++;
+                try { paths.AddRange(File.ReadAllLines(arg[1..]).Select(x => x.Trim().Trim('"')).Where(x => File.Exists(x) || Directory.Exists(x))); }
+                catch (IOException) { }
             }
-            // PasteMenu and similar launchers pass the destination as the final argument. Keep it
-            // separate from the source list; the ordinary Explorer commands still ask for a folder.
-            string target = null;
-            bool fixedTarget = action is "copy-to" or "move-to";
-            if (fixedTarget && e.Args.Length > pathStart) target = e.Args[^1];
-            var sourceArgs = fixedTarget && target != null
-                ? e.Args.Skip(pathStart).Take(e.Args.Length - pathStart - 1)
-                : e.Args.Skip(pathStart);
-            string[] paths = sourceArgs.Where(a => File.Exists(a) || Directory.Exists(a)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            Dispatcher.BeginInvoke(() => window.RunExplorerCommand(action, paths, target));
+            else if (File.Exists(arg) || Directory.Exists(arg)) paths.Add(arg);
         }
+        window.RunExplorerCommand(action, paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), target);
     }
 
     Mutex instance;
@@ -195,7 +216,17 @@ public partial class App : Application
             string path;
             try { path = await new StreamReader(server).ReadLineAsync(); }
             catch (IOException) { continue; } // client went away
-            if (MainWindow is MainWindow w) w.OpenFromOutside(path);
+            if (MainWindow is not MainWindow w || string.IsNullOrEmpty(path)) continue;
+            if (path.StartsWith("[", StringComparison.Ordinal))
+            {
+                try
+                {
+                    var args = JsonSerializer.Deserialize<string[]>(path);
+                    if (args != null) DispatchExplorerCommand(w, args);
+                }
+                catch (JsonException) { }
+            }
+            else w.OpenFromOutside(path);
         }
     }
 
