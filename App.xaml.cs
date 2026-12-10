@@ -279,7 +279,8 @@ public partial class App : Application
 
         sources = sources.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         Program.LogExplorer($"{action}: {sources.Count} item(s), target {(string.IsNullOrWhiteSpace(target) ? "asked for with a picker" : target)}");
-        if (sources.Count == 0) { Program.LogExplorer("no file it can read: nothing to do"); Shutdown(2); return true; }
+        // A menu command that sends no file (the old menu did, 1.0.83) must say so, not close quietly.
+        if (sources.Count == 0) { Program.LogExplorer("no file it can read: nothing to do"); TellNoFile(); Shutdown(2); return true; }
 
         if (string.IsNullOrWhiteSpace(target))
         {
@@ -300,6 +301,10 @@ public partial class App : Application
         Ferry.Submit(sources, target, action == "move", conflictChoice: Choice.Rename);
         return true;
     }
+
+    static void TellNoFile() => MessageBox.Show(
+        "File Labs got the menu command but no file with it.\n\nSelect one file, then try the command again.",
+        "File Labs", MessageBoxButton.OK, MessageBoxImage.Information);
 
     void OnBackgroundTransferFinished(Job job)
     {
@@ -343,7 +348,7 @@ public partial class App : Application
 
         files = files.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         Program.LogExplorer($"hash ({algorithm}): {files.Count} file(s)");
-        if (files.Count == 0) { Program.LogExplorer("no file it can read: nothing to hash"); Shutdown(2); return true; }
+        if (files.Count == 0) { Program.LogExplorer("no file it can read: nothing to hash"); TellNoFile(); Shutdown(2); return true; }
 
         ShutdownMode = ShutdownMode.OnLastWindowClose;
         var window = new HashingWindow(null, files, algorithm);

@@ -16,10 +16,12 @@ internal static class ExplorerIntegration
     static void Register()
     {
         string exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "FileLabs.exe");
+        // %1, not %*: the old ("Show more options") menu does not expand %*; it drops it, so the app got the
+        // switch and no file, and every command looked like it did nothing (1.0.83 report).
         foreach (string root in new[] { @"Software\Classes\*\shell", @"Software\Classes\Directory\shell" })
         {
-            AddVerb(root + @"\FileLabs.Copy", "Copy with FileLabs", $"\"{exe}\" --explorer-background-copy %*");
-            AddVerb(root + @"\FileLabs.Move", "Move with FileLabs", $"\"{exe}\" --explorer-background-move %*");
+            AddVerb(root + @"\FileLabs.Copy", "Copy with FileLabs", $"\"{exe}\" --explorer-background-copy \"%1\"");
+            AddVerb(root + @"\FileLabs.Move", "Move with FileLabs", $"\"{exe}\" --explorer-background-move \"%1\"");
         }
 
         string hashRoot = Classes + @"\*\shell\FileLabs.Hash";
@@ -34,7 +36,7 @@ internal static class ExplorerIntegration
         {
             foreach (string algorithm in Algorithms)
                 AddVerb(hashRoot + @"\shell\FileLabs." + algorithm.Replace("-", "").Replace("#", "3"),
-                    algorithm, $"\"{exe}\" --explorer-hash \"{algorithm}\" %*");
+                    algorithm, $"\"{exe}\" --explorer-hash \"{algorithm}\" \"%1\"");
         }
     }
 

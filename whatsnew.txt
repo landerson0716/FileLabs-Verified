@@ -1,6 +1,10 @@
 # Every release's notes, newest first, shown by What's new (WhatsNewWindow.cs).
 # "## version | date | title", then the notes: "- " a point, a line in ** ** a heading, anything else a paragraph.
 
+## 1.0.84 | 2026-12-10 | The old menu sends its file again
+- The commands under **Show more options** got no file from Windows, so they closed at once. The command asked for every selected item with a placeholder that this menu does not expand. It now asks for the file itself.
+- A command that still arrives with no file now says so in a message, instead of closing without a word.
+
 ## 1.0.83 | 2026-12-10 | Developer Mode for a moment, What's new fixed
 - Setup turns **Developer Mode** on just long enough to register the Windows 11 menu commands, then puts the setting back as it was. Windows refuses an unsigned app package without it (error 0x80073CFF).
 - **What's new** no longer closes the app when the release has no picture for its month.
