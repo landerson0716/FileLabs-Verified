@@ -1,6 +1,11 @@
 # Every release's notes, newest first, shown by What's new (WhatsNewWindow.cs).
 # "## version | date | title", then the notes: "- " a point, a line in ** ** a heading, anything else a paragraph.
 
+## 1.0.82 | 2026-12-10 | Two icons gone, the Explorer menu fixed
+- The **updates** icon and the **folder integrity** icon are gone from the sidebar, and the self-updater and the folder-manifest tools with them. Copies still write their HTML report.
+- Windows 11's first right-click menu now gets the File Labs commands: the package pointed at an icon file that Windows rejects, so it never registered.
+- The installer clears an old registration first, so a reinstall always replaces the old menu commands.
+
 ## 1.0.81 | 2026-12-10 | The new Explorer menu, done right
 The commands in Windows 11's first right-click menu now do what they say.
 - **Copy with File Labs** and **Move with File Labs** open a folder picker, then copy or move in the background. The main window no longer opens.

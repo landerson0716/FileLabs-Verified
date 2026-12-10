@@ -17,7 +17,7 @@ public partial class MainWindow
 
     void SetUpChrome()
     {
-        VersionText.Text = Updater.Current.ToString();
+        VersionText.Text = App.Version;
         StateChanged += (_, _) => ApplyWindowState();
         SourceInitialized += (_, _) =>
         {
@@ -311,7 +311,7 @@ static class StartupClock
     public static void FilesShown()
     {
         var line = string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"{DateTime.Now:yyyy-MM-dd HH:mm}  window {windowMs:0} ms  files {Since():0} ms  {(SystemParameters.PowerLineStatus == PowerLineStatus.Offline ? "on battery" : "plugged in")}  {Updater.Current}");
+            $"{DateTime.Now:yyyy-MM-dd HH:mm}  window {windowMs:0} ms  files {Since():0} ms  {(SystemParameters.PowerLineStatus == PowerLineStatus.Offline ? "on battery" : "plugged in")}  {App.Version}");
         Task.Run(() =>
         {
             try

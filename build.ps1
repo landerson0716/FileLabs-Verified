@@ -52,6 +52,7 @@ $nativeCode = $LASTEXITCODE
 Remove-Item -LiteralPath $nativeBat -Force -ErrorAction SilentlyContinue
 if ($nativeCode -ne 0 -or -not (Test-Path $nativeOut)) { throw 'Native Explorer extension compilation failed.' }
 Copy-Item (Join-Path $root 'native\ExplorerCommand\AppxManifest.xml') $publishDir
+Copy-Item (Join-Path $root 'native\ExplorerCommand\*.png') $publishDir
 Copy-Item (Join-Path $root 'native\ExplorerCommand\register.ps1') (Join-Path $publishDir 'Register-ExplorerExtension.ps1')
 Write-Host '  ExplorerCommand.dll built for the Windows 11 menu' -ForegroundColor DarkGray
 

@@ -10,8 +10,6 @@ Implemented capabilities:
 
 - Retain post-transfer verification, with xxHash3, SHA-256 or SHA-512 selectable.
 - Generate HTML and JSON transfer reports in the destination folder.
-- Create versioned SHA-256, SHA-512 or xxHash3 folder manifests.
-- Verify a folder later against a saved manifest, identifying missing, changed, extra and unreadable files.
 - Clearly distinguish successful verification, mismatches, and items that could not be read.
 - Build and publish a self-contained Windows x64 application through GitHub Actions.
 

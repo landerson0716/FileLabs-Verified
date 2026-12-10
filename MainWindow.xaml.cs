@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -19,7 +19,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Title = $"File Labs {Updater.Current}";
+        Title = $"File Labs {App.Version}";
         PaneView.ShowHidden = Settings.ShowHidden;
         PaneView.DotsHidden = Settings.DotsHidden;
         SidebarColumn.Width = new GridLength(Settings.SidebarWidth);
@@ -54,7 +54,7 @@ public partial class MainWindow : Window
         Closed += (_, _) => tray?.Dispose(); // or the icon lingers until the pointer passes over it
         SourceInitialized += (_, _) => { ApplyAcrylic(this); WatchShellChanges(); };
         Loaded += (_, _) => { Themes.Strip(CaptionButtons); CaptionLook(); SidebarInk(); };
-        StartUpdateChecks();
+        ShowWhatsNewSoon();
 
         foreach (var p in new[] { Left, Right })
         {
@@ -482,24 +482,18 @@ public partial class MainWindow : Window
 
     public void ResortPanes() { foreach (var p in new[] { Left, Right }) p.SetSort(p.SortKey, p.SortDescending); }
 
-    // 3 s after launch, then every hour — the app stays open for days.
-    readonly System.Windows.Threading.DispatcherTimer updateTimer = new() { Interval = TimeSpan.FromMinutes(60) };
-    UpdateDialog updateDialog;
-
-    void StartUpdateChecks()
+    // 3 s after launch: the release notes, once, for a version this install has not shown yet.
+    void ShowWhatsNewSoon()
     {
         var first = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         first.Tick += async (_, _) =>
         {
             first.Stop();
-            // started hidden at sign-in: What's new and an update offer wait for the window to be opened
+            // started hidden at sign-in: What's new waits for the window to be opened
             if (!IsVisible || startHidden) { await WhenVisible(); await Task.Delay(1500); }
             ShowWhatsNew();
-            await CheckForUpdate(manual: false);
         };
         first.Start();
-        updateTimer.Tick += async (_, _) => await CheckForUpdate(manual: false);
-        updateTimer.Start();
     }
 
     Task WhenVisible()
@@ -511,30 +505,10 @@ public partial class MainWindow : Window
         return shown.Task;
     }
 
-    /// Returns what to tell the user (only used by the manual check in Settings).
-    public async Task<string> CheckForUpdate(bool manual)
-    {
-        if (updateDialog != null) { Bring(updateDialog); return null; }
-        Updater.Release release;
-        // off the UI thread: the first call builds the HTTP client and resolves the proxy before its first await, a 30-150 ms
-        // hitch three seconds after every start (seconds where proxy auto-detect is on)
-        try { release = await Task.Run(() => Updater.Check(manual)); }
-        catch (Exception ex) when (Updater.Failed(ex))
-        {
-            return manual ? Updater.CheckFailed : null; // the automatic check stays quiet and tries again next hour
-        }
-        if (release == null) return manual ? $"File Labs {Updater.Current} is the latest version." : null;
-
-        updateDialog = new UpdateDialog(this, release);
-        updateDialog.Closed += (_, _) => { Updater.Dismiss(release); updateDialog = null; };
-        updateDialog.Show();
-        return null;
-    }
-
     // First launch after an update: the release notes for the version now running.
     void ShowWhatsNew()
     {
-        var current = Updater.Current.ToString();
+        var current = App.Version;
         if (Settings.LastSeenVersion == current) return;
         bool upgraded = Settings.LastSeenVersion != "";       // empty = fresh install, nothing to show
         Settings.LastSeenVersion = current;
@@ -571,15 +545,6 @@ public partial class MainWindow : Window
     }
     void Settings_Click(object s, RoutedEventArgs e) => OpenSettings();
     
-    VerificationWindow verificationWindow;
-    void Verification_Click(object s, RoutedEventArgs e)
-    {
-        if (verificationWindow != null) { Bring(verificationWindow); return; }
-        verificationWindow = new VerificationWindow(this);
-        verificationWindow.Closed += (_, _) => verificationWindow = null;
-        verificationWindow.Show();
-    }
-
     HelpWindow helpWindow;
     void OpenHelp()
     {
@@ -589,21 +554,6 @@ public partial class MainWindow : Window
         helpWindow.Show();
     }
     void Help_Click(object s, RoutedEventArgs e) => OpenHelp();
-
-    // The same check the timer runs, on demand. A new version opens the update dialog; otherwise the
-    // answer ("… is the latest version") goes to the status bar, so nothing pops up for nothing.
-    async void CheckUpdates_Click(object s, RoutedEventArgs e)
-    {
-        UpdateButton.IsEnabled = false;
-        Status.Text = "Checking for updates…";
-        var answer = await CheckForUpdate(manual: true);
-        UpdateButton.IsEnabled = true;
-        // The status line is the folder's and is rewritten when the folder changes, which is fine for an answer
-        // read at once; the button's tooltip keeps it until the next check.
-        var text = answer == null ? "" : answer == Updater.CheckFailed ? "Couldn't check for updates · try later" : $"Up to date · File Labs {Updater.Current}";
-        Status.Text = text;
-        UpdateButton.ToolTip = answer == null ? "Check for updates (it also checks by itself every hour)" : text;
-    }
 
     // A second launch sent us a folder → new tab in the active pane; a file → its folder, with the file selected
     // and the keyboard on it (PaneView.Navigate selects once the folder is read). Sent nothing (Win+E, Start menu,

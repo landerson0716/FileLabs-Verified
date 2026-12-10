@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.IO.Pipes;
 using System.Text.Json;
 using System.Windows;
@@ -98,6 +98,9 @@ public partial class App : Application
 {
     public App() => Motion.Hook(); // before any window is made
 
+    /// The version this build carries, from the csproj: the title, What's new and the reports show it.
+    internal static string Version => typeof(App).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
     // `FileLabs.exe --selftest`: runs the Ferry engine on real files in a temp dir, exit code 0 = pass.
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -116,7 +119,6 @@ public partial class App : Application
             return;
         }
         if (e.Args.Contains("--integrity-selftest")) { Shutdown(IntegritySelfTest()); return; }
-        if (e.Args.Contains("--verification-selftest")) { Shutdown(VerificationSelfTest()); return; }
         if (e.Args.Contains("--selftest")) { Shutdown(SelfTest()); return; }
 
         // Window-less Win+E catcher (see Agent.cs); never opens the main window.
@@ -409,34 +411,13 @@ public partial class App : Application
             Check(VerificationService.HashFile(one, "SHA-256").Length == 64, "SHA-256 digest");
             Check(VerificationService.HashFile(one, "SHA-512").Length == 128, "SHA-512 digest");
             Check(VerificationService.HashFile(one, "xxHash3").Length == 16, "xxHash3 digest");
-            string manifestPath = Path.Combine(root, "manifest.filelabs-manifest.json");
-            var manifest = VerificationService.CreateManifest(folder, manifestPath, "SHA-256");
-            Check(manifest.Files.Count == 2 && manifest.Errors.Count == 0, "manifest records readable files");
-            var result = VerificationService.VerifyManifest(manifestPath, folder);
-            Check(result.Passed && result.Matched == 2, "unchanged folder passes");
-            File.WriteAllText(one, "changed");
-            File.Delete(two);
-            File.WriteAllText(Path.Combine(folder, "extra.txt"), "extra");
-            result = VerificationService.VerifyManifest(manifestPath, folder);
-            Check(result.Changed == 1 && result.Missing == 1 && result.ExtraFiles.Contains("extra.txt") && !result.Passed,
-                "changed, missing and extra files are detected");
-            var unsafePath = Path.Combine(root, "unsafe.filelabs-manifest.json");
-            var unsafeManifest = new FolderManifest(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
-                DateTime.UtcNow, folder, "SHA-256",
-                new List<ManifestEntry> { new("../outside.txt", 1, "SHA-256", "00", DateTime.UtcNow) }, new List<string>());
-            VerificationService.WriteJsonAtomic(unsafePath, unsafeManifest);
-            var unsafeResult = VerificationService.VerifyManifest(unsafePath, folder);
-            Check(unsafeResult.Unreadable == 1 && !unsafeResult.Passed, "path traversal is rejected");
             string html = Path.Combine(root, "transfer.html");
-            var report = new TransferReport(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
+            var report = new TransferReport(1, "FileLabs-Verified", App.Version,
                 DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow, "Copy", folder, "SHA-256", "VERIFIED", 1, 0, 0,
                 new List<TransferFileRecord> { new("one.txt", one, one, 5, DateTime.UtcNow, "MATCH", "abc", "abc") }, new List<string>());
             VerificationService.WriteTransferReport(report, html);
             Check(File.Exists(html) && !File.Exists(Path.Combine(root, "transfer.json"))
                 && File.ReadAllText(html).Contains("Source digest"), "HTML-only transfer report is written");
-            string folderReport = Path.Combine(root, "folder-report.html");
-            VerificationService.WriteFolderReport(unsafeResult, folderReport);
-            Check(File.Exists(folderReport) && File.ReadAllText(folderReport).Contains("NOT VERIFIED"), "failed folder report is written");
             Console.WriteLine("integrity-selftest: all passed");
             return 0;
         }
@@ -447,69 +428,6 @@ public partial class App : Application
             return 1;
         }
         finally { try { Directory.Delete(root, true); } catch { } }
-    }
-
-    static int VerificationSelfTest()
-    {
-        string testRoot = Path.Combine(Path.GetTempPath(), "filelabs-verified-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            string testFolder = Directory.CreateDirectory(Path.Combine(testRoot, "source", "nested")).Parent.FullName;
-            string firstFile = Path.Combine(testFolder, "first.txt");
-            string secondFile = Path.Combine(testFolder, "nested", "second.txt");
-            File.WriteAllText(firstFile, "first content");
-            File.WriteAllText(secondFile, "second content");
-            if (VerificationService.HashFile(firstFile, "SHA-256").Length != 64) throw new Exception("SHA-256 digest length incorrect");
-            if (VerificationService.HashFile(firstFile, "SHA-512").Length != 128) throw new Exception("SHA-512 digest length incorrect");
-            if (VerificationService.HashFile(firstFile, "xxHash3").Length != 16) throw new Exception("xxHash3 digest length incorrect");
-
-            string manifestPath = Path.Combine(testRoot, "source.filelabs-manifest.json");
-            var manifest = VerificationService.CreateManifest(testFolder, manifestPath, "SHA-256");
-            if (manifest.Files.Count != 2 || manifest.Errors.Count != 0) throw new Exception("Manifest did not record both source files");
-            var result = VerificationService.VerifyManifest(manifestPath, testFolder);
-            if (!result.Passed || result.Matched != 2) throw new Exception("Unchanged folder did not verify");
-
-            File.WriteAllText(firstFile, "modified content");
-            File.Delete(secondFile);
-            File.WriteAllText(Path.Combine(testFolder, "extra.txt"), "extra");
-            result = VerificationService.VerifyManifest(manifestPath, testFolder);
-            if (result.Changed != 1 || result.Missing != 1 || !result.ExtraFiles.Contains("extra.txt") || result.Passed)
-                throw new Exception("Changed, missing and extra files were not distinguished");
-
-            string unsafeManifestPath = Path.Combine(testRoot, "unsafe.json");
-            var unsafeManifest = new FolderManifest(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
-                DateTime.UtcNow, testFolder, "SHA-256",
-                new List<ManifestEntry> { new("../outside.txt", 1, "SHA-256", "00", DateTime.UtcNow) }, new List<string>());
-            VerificationService.WriteJsonAtomic(unsafeManifestPath, unsafeManifest);
-            result = VerificationService.VerifyManifest(unsafeManifestPath, testFolder);
-            if (result.Unreadable != 1 || result.Passed) throw new Exception("Path traversal was not rejected");
-
-            string htmlPath = Path.Combine(testRoot, "transfer-report.html");
-            var report = new TransferReport(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
-                DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow, "Copy", testFolder, "SHA-256", "VERIFIED", 1, 0, 0,
-                new List<TransferFileRecord> { new("first.txt", firstFile, firstFile, 14, DateTime.UtcNow, "MATCH", "abc", "abc") }, new List<string>());
-            VerificationService.WriteTransferReport(report, htmlPath);
-            if (!File.Exists(htmlPath) || !File.ReadAllText(htmlPath).Contains("Source digest") ||
-                File.Exists(Path.Combine(testRoot, "transfer-report.json")))
-                throw new Exception("HTML-only transfer report content is incomplete");
-
-            string folderReportPath = Path.Combine(testRoot, "folder-report.html");
-            VerificationService.WriteFolderReport(result, folderReportPath);
-            if (!File.Exists(folderReportPath) || !File.ReadAllText(folderReportPath).Contains("NOT VERIFIED"))
-                throw new Exception("Folder report did not record failed verification");
-            Console.WriteLine("verification-selftest: all passed");
-            return 0;
-        }
-        catch (Exception ex)
-        {
-            File.WriteAllText(Path.Combine(Path.GetTempPath(), "filelabs-verification-selftest.txt"), ex.ToString());
-            Console.Error.WriteLine(ex);
-            return 1;
-        }
-        finally
-        {
-            try { Directory.Delete(testRoot, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        }
     }
 
     static int SelfTest()
@@ -735,15 +653,6 @@ public partial class App : Application
             Check(!Directory.Exists(doomed), "silent delete removes the folder, read-only file included");
             Check(!doomedLink || File.Exists(Path.Combine(kept, "stays.txt")), "silent delete never empties a junction's target");
 
-            // a failed update check is a failure, never "nothing newer": offline, 403 (rate limit), 5xx,
-            // an unreadable answer all throw; a readable answer with nothing newer returns null
-            Check(UpdateCheckFails("http://127.0.0.1:9/"), "update check offline fails");
-            Check(UpdateCheckFails(Serve(403, "{\"message\":\"API rate limit exceeded\"}")), "update check 403 fails");
-            Check(UpdateCheckFails(Serve(502, "")), "update check 5xx fails");
-            Check(UpdateCheckFails(Serve(200, "<html>")), "update check unreadable answer fails");
-            Updater.Feed = Serve(200, "{\"tag_name\":\"v0.0.1\",\"body\":\"\",\"assets\":[{\"name\":\"FileLabs-0.0.1-setup.exe\",\"browser_download_url\":\"x\",\"size\":1}]}");
-            Check(Task.Run(() => Updater.Check(manual: true)).GetAwaiter().GetResult() == null, "update check: nothing newer is not a failure");
-
             // a copy into the folder it is in duplicates beside it, as in Explorer; folders keep their dots
             var dup = Directory.CreateDirectory(Path.Combine(root, "dup", "v1.2", "inner")).Parent.Parent.FullName;
             File.WriteAllText(Path.Combine(dup, "v1.2", "inner", "x.txt"), "x");
@@ -959,8 +868,8 @@ public partial class App : Application
             // What's new: every release parses, newest first, with notes, the running version included (a release
             // without its entry in whatsnew.txt fails here)
             var notes = WhatsNewWindow.Load();
-            Check(notes.Count >= 44 && notes[0].Version == Updater.Current.ToString() && notes.All(n => n.Lines.Count > 0)
-                  && notes.Zip(notes.Skip(1)).All(p => Version.Parse(p.First.Version) > Version.Parse(p.Second.Version)), "what's new: every release, newest first, this one included");
+            Check(notes.Count >= 44 && notes[0].Version == App.Version && notes.All(n => n.Lines.Count > 0)
+                  && notes.Zip(notes.Skip(1)).All(p => System.Version.Parse(p.First.Version) > System.Version.Parse(p.Second.Version)), "what's new: every release, newest first, this one included");
             Check(notes.All(n => { using var pic = WhatsNewWindow.Picture(n); return pic != null; }), "what's new: every release has the picture of its month built in");
             var recent = new List<string> { @"C:\A", @"C:\B" };
             Settings.Bump(recent, @"c:\b", 2); Settings.Bump(recent, @"C:\C", 2);
@@ -1229,46 +1138,22 @@ public partial class App : Application
                 Check(topRow.DesiredSize.Width == 1500 && topRow.DesiredSize.Height >= 16, "drawn rows: as wide as the columns, " + topRow.DesiredSize);
             }
 
-            // FileLabs-Verified: deterministic folder manifests, supported digest lengths and later folder comparison.
+            // FileLabs-Verified: the digest lengths and the HTML transfer report written after a transfer.
             var integrity = Directory.CreateDirectory(Path.Combine(root, "integrity", "nested")).Parent.FullName;
             var integrityOne = Path.Combine(integrity, "one.txt");
-            var integrityTwo = Path.Combine(integrity, "nested", "two.txt");
             File.WriteAllText(integrityOne, "original one");
-            File.WriteAllText(integrityTwo, "original two");
             Check(VerificationService.HashFile(integrityOne, "SHA-256").Length == 64
                   && VerificationService.HashFile(integrityOne, "SHA-512").Length == 128
                   && VerificationService.HashFile(integrityOne, "xxHash3").Length == 16, "verification: SHA-256, SHA-512 and xxHash3 digest lengths");
-            var manifestPath = Path.Combine(root, "integrity.filelabs-manifest.json");
-            var manifest = VerificationService.CreateManifest(integrity, manifestPath, "SHA-256");
-            Check(manifest.Files.Count == 2 && manifest.Errors.Count == 0, "manifest: records every readable file");
-            var checkedFolder = VerificationService.VerifyManifest(manifestPath, integrity);
-            Check(checkedFolder.Passed && checkedFolder.Matched == 2, "manifest: unchanged folder passes");
-            File.WriteAllText(integrityOne, "changed");
-            File.Delete(integrityTwo);
-            File.WriteAllText(Path.Combine(integrity, "extra.txt"), "extra");
-            checkedFolder = VerificationService.VerifyManifest(manifestPath, integrity);
-            Check(checkedFolder.Changed == 1 && checkedFolder.Missing == 1 && checkedFolder.ExtraFiles.SequenceEqual(new[] { "extra.txt" })
-                  && !checkedFolder.Passed, "manifest: changed, missing and extra files are distinguished");
-
-            var unsafeManifestPath = Path.Combine(root, "unsafe.filelabs-manifest.json");
-            var unsafeManifest = new FolderManifest(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
-                DateTime.UtcNow, integrity, "SHA-256",
-                new List<ManifestEntry> { new("../outside.txt", 1, "SHA-256", "00", DateTime.UtcNow) }, new List<string>());
-            VerificationService.WriteJsonAtomic(unsafeManifestPath, unsafeManifest);
-            var unsafeResult = VerificationService.VerifyManifest(unsafeManifestPath, integrity);
-            Check(unsafeResult.Unreadable == 1 && !unsafeResult.Passed, "manifest: path traversal is rejected");
 
             var reportHtml = Path.Combine(root, "transfer-report.html");
-            var transferReport = new TransferReport(1, "FileLabs-Verified", typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown",
+            var transferReport = new TransferReport(1, "FileLabs-Verified", App.Version,
                 DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow, "Copy", integrity, "SHA-256", "VERIFIED", 1, 0, 0,
                 new List<TransferFileRecord> { new("one.txt", integrityOne, integrityOne, 12, DateTime.UtcNow, "MATCH", "abc123", "abc123") },
                 new List<string>());
             VerificationService.WriteTransferReport(transferReport, reportHtml);
             Check(File.Exists(reportHtml) && !File.Exists(Path.Combine(root, "transfer-report.json"))
                   && File.ReadAllText(reportHtml).Contains("Source digest"), "transfer reports: HTML-only report includes file details");
-            var folderReport = Path.Combine(root, "folder-report.html");
-            VerificationService.WriteFolderReport(checkedFolder, folderReport);
-            Check(File.Exists(folderReport) && File.ReadAllText(folderReport).Contains("NOT VERIFIED"), "folder report: records failed verification outcome");
 
             Console.WriteLine("selftest: all passed");
             return 0;
@@ -1279,33 +1164,6 @@ public partial class App : Application
             return 1;
         }
         finally { try { Directory.Delete(root, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
-    }
-
-    static bool UpdateCheckFails(string feed)
-    {
-        Updater.Feed = feed;
-        try { Task.Run(() => Updater.Check(manual: true)).GetAwaiter().GetResult(); return false; }
-        catch (Exception ex) when (Updater.Failed(ex)) { return true; }
-    }
-
-    // A one-request local server answering with this status and body; returns its address.
-    static string Serve(int status, string body)
-    {
-        var port = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
-        port.Start(); int p = ((System.Net.IPEndPoint)port.LocalEndpoint).Port; port.Stop();
-        var listener = new System.Net.HttpListener();
-        listener.Prefixes.Add($"http://localhost:{p}/");
-        listener.Start();
-        _ = Task.Run(() =>
-        {
-            var c = listener.GetContext();
-            c.Response.StatusCode = status;
-            var bytes = System.Text.Encoding.UTF8.GetBytes(body);
-            c.Response.ContentLength64 = bytes.Length;
-            c.Response.OutputStream.Write(bytes);
-            c.Response.Close(); // the listener is left to the process: stopping it here can cut the answer off
-        });
-        return $"http://localhost:{p}/";
     }
 
     static Job Run(Job j) { Wait(() => !j.Active); return j; }

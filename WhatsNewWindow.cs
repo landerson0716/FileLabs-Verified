@@ -75,7 +75,7 @@ public class WhatsNewWindow : Window
 
         BuildNav();
         // the version running, which is the newest unless this build is older than its own notes
-        Show(Math.Max(0, releases.FindIndex(r => r.Version == Updater.Current.ToString())));
+        Show(Math.Max(0, releases.FindIndex(r => r.Version == App.Version)));
     }
 
     void BuildNav()

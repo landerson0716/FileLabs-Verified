@@ -77,7 +77,7 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Fil
 Filename: "{app}\{#AppExe}"; Parameters: "--register-explorer"; Flags: runhidden waituntilterminated runasoriginaluser
 ; An update closes every File Labs process, the Win+E agent included: bring it back if it was on.
 Filename: "{app}\{#AppExe}"; Parameters: "--agent"; Flags: nowait runhidden runasoriginaluser; Check: AgentWanted
-; A silent install is File Labs updating itself (Updater.cs): start it again, as the user, not elevated.
+; A silent install (setup /S) starts File Labs again, as the user, not elevated.
 Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: WizardSilent
 Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 

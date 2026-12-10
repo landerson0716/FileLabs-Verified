@@ -92,6 +92,7 @@ jobs:
           cmd /c """$vcvars"" >nul && cl /nologo /LD /EHsc /std:c++17 /DUNICODE /D_UNICODE ""$src"" native/ExplorerCommand/ExplorerCommand.def shell32.lib /link /OUT:""$out"""
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw 'Native Explorer extension compilation failed.' }
           Copy-Item native/ExplorerCommand/AppxManifest.xml dist/app/AppxManifest.xml
+          Copy-Item native/ExplorerCommand/*.png dist/app/
           Copy-Item native/ExplorerCommand/register.ps1 dist/app/Register-ExplorerExtension.ps1
 
       - name: Run integrity feature self-tests
