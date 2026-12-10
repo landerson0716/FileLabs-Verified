@@ -30,6 +30,9 @@ static class Program
         bool backgroundTransfer = args.Any(a => a.StartsWith("--explorer-background-", StringComparison.Ordinal) || a is "--explorer-copy" or "--explorer-move")
             || args.Length > 0 && args[0] is "copy" or "move";
         bool standaloneExplorerHash = args.Any(a => a.Equals("--explorer-hash", StringComparison.Ordinal));
+        // A right-click command that seems to do nothing: this file says whether the exe started and where it
+        // stopped (%TEMP%\FileLabs-explorer-launch.txt). Its partner is the DLL's FileLabs-explorer-invoke.txt.
+        if (backgroundTransfer || standaloneExplorerHash) LogExplorer("start: " + string.Join(" ", args));
         if (Running && !backgroundTransfer && !standaloneExplorerHash)
         {
             AllowSetForegroundWindow(-1);
@@ -40,6 +43,17 @@ static class Program
             else if (!args.Any(a => a.StartsWith("--")) && HandOff(PathArg(args))) return;
         }
         App.Main();
+    }
+
+    /// One line in %TEMP%\FileLabs-explorer-launch.txt per Explorer command: what it asked for, and what came of it.
+    internal static void LogExplorer(string line)
+    {
+        try
+        {
+            File.AppendAllText(Path.Combine(Path.GetTempPath(), "FileLabs-explorer-launch.txt"),
+                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {line}{Environment.NewLine}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     /// True while a File Labs window is open for this user (it holds the single-instance mutex).
@@ -113,6 +127,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
+            Program.LogExplorer("error: " + ex.GetType().Name + ": " + ex.Message);
             MessageBox.Show("File Labs could not start the requested Explorer action.\n\n" + ex.Message,
                 "File Labs", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
@@ -263,7 +278,8 @@ public partial class App : Application
         }
 
         sources = sources.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (sources.Count == 0) { Shutdown(2); return true; }
+        Program.LogExplorer($"{action}: {sources.Count} item(s), target {(string.IsNullOrWhiteSpace(target) ? "asked for with a picker" : target)}");
+        if (sources.Count == 0) { Program.LogExplorer("no file it can read: nothing to do"); Shutdown(2); return true; }
 
         if (string.IsNullOrWhiteSpace(target))
         {
@@ -273,10 +289,11 @@ public partial class App : Application
                 UseDescriptionForTitle = true,
                 ShowNewFolderButton = true
             };
-            if (picker.ShowDialog() != System.Windows.Forms.DialogResult.OK) { Shutdown(0); return true; }
+            if (picker.ShowDialog() != System.Windows.Forms.DialogResult.OK) { Program.LogExplorer("folder picker cancelled"); Shutdown(0); return true; }
             target = picker.SelectedPath;
+            Program.LogExplorer("folder picker chose " + target);
         }
-        if (!Directory.Exists(target)) { Shutdown(3); return true; }
+        if (!Directory.Exists(target)) { Program.LogExplorer("target folder is gone: " + target); Shutdown(3); return true; }
 
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         Ferry.Finished += OnBackgroundTransferFinished;
@@ -325,7 +342,8 @@ public partial class App : Application
         }
 
         files = files.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (files.Count == 0) { Shutdown(2); return true; }
+        Program.LogExplorer($"hash ({algorithm}): {files.Count} file(s)");
+        if (files.Count == 0) { Program.LogExplorer("no file it can read: nothing to hash"); Shutdown(2); return true; }
 
         ShutdownMode = ShutdownMode.OnLastWindowClose;
         var window = new HashingWindow(null, files, algorithm);

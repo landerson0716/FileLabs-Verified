@@ -4,6 +4,7 @@
 #include <shlwapi.h>
 #include <shellapi.h>
 #include <string>
+#include <cstdio>
 #include <vector>
 #include <atomic>
 #include <new>
@@ -31,6 +32,28 @@ static std::wstring AppPath() {
     wchar_t path[32768]{}; GetModuleFileNameW(g_module,path,32768);
     std::wstring p(path); auto slash=p.find_last_of(L"\\/");
     return slash==std::wstring::npos?L"FileLabs.exe":p.substr(0,slash+1)+L"FileLabs.exe";
+}
+
+// A command that looks like it does nothing: %TEMP%\FileLabs-explorer-invoke.txt says whether Explorer reached
+// this DLL, and what the launch returned. The app writes its side to FileLabs-explorer-launch.txt.
+static void Log(const std::wstring& text) {
+    wchar_t dir[MAX_PATH]{};
+    if(!GetTempPathW(MAX_PATH,dir)) return;
+    std::wstring path=std::wstring(dir)+L"FileLabs-explorer-invoke.txt";
+    HANDLE file=CreateFileW(path.c_str(),FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if(file==INVALID_HANDLE_VALUE) return;
+    SYSTEMTIME t{}; GetLocalTime(&t);
+    wchar_t stamp[64]{};
+    swprintf_s(stamp,L"%04u-%02u-%02u %02u:%02u:%02u ",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond);
+    std::wstring line=std::wstring(stamp)+text+L"\r\n";
+    int size=WideCharToMultiByte(CP_UTF8,0,line.c_str(),(int)line.size(),nullptr,0,nullptr,nullptr);
+    if(size>0){
+        std::string utf8(size,'\0');
+        WideCharToMultiByte(CP_UTF8,0,line.c_str(),(int)line.size(),&utf8[0],size,nullptr,nullptr);
+        DWORD written=0;
+        WriteFile(file,utf8.data(),(DWORD)utf8.size(),&written,nullptr);
+    }
+    CloseHandle(file);
 }
 
 class Command final : public IExplorerCommand {
@@ -69,10 +92,29 @@ public:
             if(SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH,&path))&&path){args+=L" "+Quote(path);found=true;CoTaskMemFree(path);}
             item->Release();
         }
-        if(!found)return E_FAIL;
-        auto exe=AppPath(); SHELLEXECUTEINFOW sei{sizeof(sei)};
-        sei.fMask=SEE_MASK_FLAG_NO_UI;sei.lpVerb=L"open";sei.lpFile=exe.c_str();sei.lpParameters=args.c_str();sei.nShow=SW_SHOWNORMAL;
-        return ShellExecuteExW(&sei)?S_OK:HRESULT_FROM_WIN32(GetLastError());
+        if(!found){Log(L"invoke "+std::to_wstring(action)+L": no filesystem path in the selection");return E_FAIL;}
+        auto exe=AppPath();
+        // Explorer runs this DLL in a surrogate process: ShellExecuteEx is the normal way out, and a plain
+        // CreateProcess is the way when the shell refuses it.
+        SHELLEXECUTEINFOW sei{sizeof(sei)};
+        sei.fMask=SEE_MASK_FLAG_NO_UI|SEE_MASK_NOASYNC;sei.lpVerb=L"open";sei.lpFile=exe.c_str();sei.lpParameters=args.c_str();sei.nShow=SW_SHOWNORMAL;
+        std::wstring result;
+        if(ShellExecuteExW(&sei)) result=L"shell start ok";
+        else {
+            DWORD shellError=GetLastError();
+            STARTUPINFOW si{sizeof(si)}; PROCESS_INFORMATION pi{};
+            std::wstring command=Quote(exe)+args;
+            if(CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,nullptr,&si,&pi)){
+                CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+                result=L"shell start failed "+std::to_wstring(shellError)+L", CreateProcess ok";
+            } else {
+                DWORD processError=GetLastError();
+                Log(L"invoke "+std::to_wstring(action)+L": shell "+std::to_wstring(shellError)+L", process "+std::to_wstring(processError)+L" "+args);
+                return HRESULT_FROM_WIN32(shellError?shellError:processError);
+            }
+        }
+        Log(L"invoke "+std::to_wstring(action)+L": "+result+L" "+args);
+        return S_OK;
     }
 };
 
@@ -116,6 +158,7 @@ public:
 // the Windows SDK's own declarations of these COM entry points.
 extern "C" HRESULT WINAPI FileLabsGetClassObject(REFCLSID clsid,REFIID riid,void**ppv){
     int action=IsEqualCLSID(clsid,CLSID_Copy)?0:IsEqualCLSID(clsid,CLSID_Move)?1:IsEqualCLSID(clsid,CLSID_Hash)?2:-1;
+    Log(L"class object asked: "+(action<0?std::wstring(L"unknown"):std::to_wstring(action)));
     if(action<0)return CLASS_E_CLASSNOTAVAILABLE;
     auto*f=new(std::nothrow)Factory(action);if(!f)return E_OUTOFMEMORY;HRESULT hr=f->QueryInterface(riid,ppv);f->Release();return hr;
 }

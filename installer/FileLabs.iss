@@ -100,6 +100,43 @@ Type: filesandordirs; Name: "{userappdata}\FileLabs"
 [Code]
 const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppIdGuid}_is1';
+  DevModeKey = 'Software\Microsoft\Windows\CurrentVersion\AppModelUnlock';
+  DevModeValue = 'AllowDevelopmentWithoutDevLicense';
+
+{ Windows refuses to register the unsigned File Labs package with error 0x80073CFF unless Developer Mode is on.
+  Setup turns it on just for the registration step below, and puts the setting back when the install is done. }
+var
+  DevModeTouched, DevModeRestored, DevModeHadValue, DevModeWasOn: Boolean;
+  DevModeNow: Cardinal;
+
+procedure EnableDeveloperMode();
+begin
+  if DevModeTouched then Exit;
+  DevModeTouched := True;
+  DevModeHadValue := RegQueryDWordValue(HKEY_LOCAL_MACHINE, DevModeKey, DevModeValue, DevModeNow);
+  DevModeWasOn := DevModeHadValue and (DevModeNow = 1);
+  if DevModeWasOn then Exit;
+  if RegWriteDWordValue(HKEY_LOCAL_MACHINE, DevModeKey, DevModeValue, 1) then
+    Log('Developer Mode turned on for the Windows 11 menu registration; it goes back at the end of setup')
+  else
+    Log('could not turn Developer Mode on: the menu registration may be refused with 0x80073CFF');
+end;
+
+procedure RestoreDeveloperMode();
+begin
+  if not DevModeTouched or DevModeRestored or DevModeWasOn then Exit;
+  DevModeRestored := True;
+  if DevModeHadValue then
+  begin
+    RegWriteDWordValue(HKEY_LOCAL_MACHINE, DevModeKey, DevModeValue, 0);
+    Log('Developer Mode put back off, as it was before setup');
+  end
+  else
+  begin
+    RegDeleteValue(HKEY_LOCAL_MACHINE, DevModeKey, DevModeValue);
+    Log('Developer Mode turned off again, as it was before setup');
+  end;
+end;
 
 { Setup cannot replace files the running app holds open, so stop it first. }
 procedure StopFileLabs();
@@ -215,7 +252,19 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then RemoveOldInstall();
+  if CurStep = ssPostInstall then
+  begin
+    EnableDeveloperMode(); { before [Run]: the PowerShell registration there needs it }
+    RemoveOldInstall();
+  end
+  else if CurStep = ssDone then
+    RestoreDeveloperMode();
+end;
+
+{ Also runs after a cancel or a failed step, so Developer Mode never stays on by accident. }
+procedure DeinitializeSetup();
+begin
+  RestoreDeveloperMode();
 end;
 
 function InitializeUninstall(): Boolean;

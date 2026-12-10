@@ -161,6 +161,10 @@ public class WhatsNewWindow : Window
     static UIElement Banner(Release r)
     {
         using var stream = Picture(r);
+        // A release with no picture for its month (a build made before the picture went in) must not stop the
+        // window from opening: a plain band takes its place.
+        if (stream == null)
+            return new Border { Width = 960, Height = 170, CornerRadius = new CornerRadius(10), Background = MainWindow.Tint() };
         var collage = new System.Windows.Media.Imaging.BitmapImage();
         collage.BeginInit();
         collage.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;

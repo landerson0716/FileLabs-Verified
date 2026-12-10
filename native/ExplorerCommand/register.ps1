@@ -17,7 +17,12 @@ try {
 } catch {
   # The installer runs this hidden: keep the reason where it can be read, then fail the step.
   $log = Join-Path $env:TEMP 'FileLabs-explorer-register.txt'
-  ("File Labs modern Explorer commands were not registered at " + (Get-Date).ToString('u') + "`r`n`r`n" + ($_ | Out-String)) |
+  $hint = ''
+  if (($_ | Out-String) -match '0x80073CFF|sideloading') {
+    $hint = "`r`n`r`n0x80073CFF: Windows refuses an app package that is not signed unless Developer Mode is on." +
+      "`r`nSettings > System > For developers > Developer Mode. Setup turns it on by itself while it registers."
+  }
+  ("File Labs modern Explorer commands were not registered at " + (Get-Date).ToString('u') + "`r`n`r`n" + ($_ | Out-String) + $hint) |
     Set-Content -LiteralPath $log -Encoding UTF8
   throw
 }
