@@ -1,6 +1,11 @@
 # Every release's notes, newest first, shown by What's new (WhatsNewWindow.cs).
 # "## version | date | title", then the notes: "- " a point, a line in ** ** a heading, anything else a paragraph.
 
+## 1.0.86 | 2026-12-10 | The first menu registers at last
+- Setup turned **Developer Mode** on one step too late, after the step that registers the Windows 11 menu commands. Windows refused the registration, so the commands only showed under **Show more options**.
+- Developer Mode is now on before the registration starts, and Setup puts it back as it was when it ends.
+- The note in `%TEMP%\FileLabs-explorer-register.txt` now says whether Developer Mode was on when a registration failed. It is also cleared at the start of every try, so a note from an old failure is not read as the current one.
+
 ## 1.0.85 | 2026-12-10 | One picker for the whole selection
 - A selection of several files from **Show more options** now gets one folder picker, not one per file. Explorer starts one File Labs for each file; the first one collects the rest, then copies or moves them all to the folder you choose.
 - The picker can take half a second longer to appear after the click.

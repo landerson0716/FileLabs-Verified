@@ -245,6 +245,9 @@ begin
   if WizardSilent then
     for I := 1 to 50 do
       if CheckForMutexes('FileLabs-' + GetUserNameString) then Sleep(200) else Break;
+  { Already on, before [Run]: the Windows 11 menu registration there is refused without it. CurStepChanged runs after
+    [Run], which is one step too late. }
+  EnableDeveloperMode();
   StopFileLabs();
   MoveOldData();
   Result := '';
@@ -253,10 +256,7 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
-  begin
-    EnableDeveloperMode(); { before [Run]: the PowerShell registration there needs it }
-    RemoveOldInstall();
-  end
+    RemoveOldInstall()
   else if CurStep = ssDone then
     RestoreDeveloperMode();
 end;
