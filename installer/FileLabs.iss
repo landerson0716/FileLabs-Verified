@@ -77,7 +77,7 @@ Filename: "{app}\{#AppExe}"; Parameters: "--set-default"; StatusMsg: "Setting Fi
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Register-ExplorerExtension.ps1"" -Action Install"; Flags: runhidden waituntilterminated
 ; File Explorer builds the right-click menu when it starts. Restart it, as the signed-in user, so the new
 ; commands show in the first menu without a sign-out.
-Filename: "powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -Command ""Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; if (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }"""; Flags: nowait runhidden runasoriginaluser
+Filename: "powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -Command ""Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; if (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) {{ Start-Process explorer.exe }"""; Flags: nowait runhidden runasoriginaluser
 ; Also register the classic commands, which Windows 11 exposes under Show more options.
 Filename: "{app}\{#AppExe}"; Parameters: "--register-explorer"; Flags: runhidden waituntilterminated runasoriginaluser
 ; An update closes every File Labs process, the Win+E agent included: bring it back if it was on.
