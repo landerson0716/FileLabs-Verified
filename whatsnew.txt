@@ -1,6 +1,10 @@
 # Every release's notes, newest first, shown by What's new (WhatsNewWindow.cs).
 # "## version | date | title", then the notes: "- " a point, a line in ** ** a heading, anything else a paragraph.
 
+## 1.0.85 | 2026-12-10 | One picker for the whole selection
+- A selection of several files from **Show more options** now gets one folder picker, not one per file. Explorer starts one File Labs for each file; the first one collects the rest, then copies or moves them all to the folder you choose.
+- The picker can take half a second longer to appear after the click.
+
 ## 1.0.84 | 2026-12-10 | The old menu sends its file again
 - The commands under **Show more options** got no file from Windows, so they closed at once. The command asked for every selected item with a placeholder that this menu does not expand. It now asks for the file itself.
 - A command that still arrives with no file now says so in a message, instead of closing without a word.

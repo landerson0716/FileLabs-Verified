@@ -284,15 +284,42 @@ public partial class App : Application
 
         if (string.IsNullOrWhiteSpace(target))
         {
-            using var picker = new System.Windows.Forms.FolderBrowserDialog
+            // Explorer's old menu ("Show more options") starts File Labs once per selected file. The first launch
+            // takes the mutex and reads the paths the others leave in %TEMP%, so the whole selection gets one
+            // picker and one transfer (CollectLaunch).
+            using var clickGate = new Mutex(false, "FileLabs-picker-" + Environment.UserName);
+            sources = CollectLaunch(action, sources, clickGate, out bool leader);
+            if (!leader)
             {
-                Description = action == "move" ? "Choose where File Labs should move the selected items" : "Choose where File Labs should copy the selected items",
-                UseDescriptionForTitle = true,
-                ShowNewFolderButton = true
-            };
-            if (picker.ShowDialog() != System.Windows.Forms.DialogResult.OK) { Program.LogExplorer("folder picker cancelled"); Shutdown(0); return true; }
-            target = picker.SelectedPath;
-            Program.LogExplorer("folder picker chose " + target);
+                Program.LogExplorer("this file goes to the picker of the same click");
+                Shutdown(0);
+                return true;
+            }
+            try
+            {
+                Program.LogExplorer($"the whole click: {sources.Count} item(s)");
+                using (var picker = new System.Windows.Forms.FolderBrowserDialog
+                {
+                    Description = action == "move" ? "Choose where File Labs should move the selected items" : "Choose where File Labs should copy the selected items",
+                    UseDescriptionForTitle = true,
+                    ShowNewFolderButton = true
+                })
+                {
+                    if (picker.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+                    {
+                        Program.LogExplorer("folder picker cancelled");
+                        SweepClick(action); // the last launches of the click are still coming in
+                        Shutdown(0);
+                        return true;
+                    }
+                    target = picker.SelectedPath;
+                }
+                Program.LogExplorer("folder picker chose " + target);
+                // launches of the same click that were still starting while the picker was open
+                var late = GatherClick(action);
+                if (late.Count > 0) sources = sources.Concat(late).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            }
+            finally { clickGate.ReleaseMutex(); } // a click during the copy gets its own picker
         }
         if (!Directory.Exists(target)) { Program.LogExplorer("target folder is gone: " + target); Shutdown(3); return true; }
 
@@ -300,6 +327,59 @@ public partial class App : Application
         Ferry.Finished += OnBackgroundTransferFinished;
         Ferry.Submit(sources, target, action == "move", conflictChoice: Choice.Rename);
         return true;
+    }
+
+    /// Explorer's old menu starts File Labs once per selected file. Each launch writes its paths to
+    /// %TEMP%\FileLabs-picker-<pid>.txt; the first one to take the mutex reads every file of the click, deletes
+    /// them, and shows one picker for the whole selection. leader = false: another launch leads, this one leaves
+    /// its file and goes.
+    static List<string> CollectLaunch(string action, List<string> sources, Mutex gate, out bool leader)
+    {
+        leader = true;
+        try
+        {
+            string mine = Path.Combine(Path.GetTempPath(), $"FileLabs-picker-{Environment.ProcessId}.tmp");
+            File.WriteAllLines(mine, new[] { action }.Concat(sources));
+            File.Move(mine, Path.ChangeExtension(mine, ".txt"), true); // a finished list, never half written
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Program.LogExplorer("could not leave its files for the picker: " + ex.Message);
+        }
+        try { leader = gate.WaitOne(0); }
+        catch (AbandonedMutexException) { leader = true; }
+        if (!leader) return sources;
+        Thread.Sleep(sources.Count == 1 ? 500 : 100); // the rest of the click is a moment behind
+        var whole = GatherClick(action);
+        return whole.Count > 0 ? whole : sources;
+    }
+
+    /// The paths the launches of this click left in %TEMP%; their files are removed. A file from a launch that
+    /// never finished (older than five minutes) is dropped.
+    static List<string> GatherClick(string action)
+    {
+        var found = new List<string>();
+        try
+        {
+            foreach (string file in Directory.EnumerateFiles(Path.GetTempPath(), "FileLabs-picker-*.txt"))
+            {
+                string[] lines;
+                try { lines = File.ReadAllLines(file); } catch (IOException) { continue; } // still being written
+                if (lines.Length == 0 || lines[0] != action) continue;
+                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(file) < TimeSpan.FromMinutes(5))
+                    found.AddRange(lines.Skip(1).Where(p => File.Exists(p) || Directory.Exists(p)));
+                try { File.Delete(file); } catch (IOException) { }
+            }
+        }
+        catch (IOException) { }
+        return found.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// A cancelled picker: the other launches of the click are still coming in, so wait for them and drop their files.
+    static void SweepClick(string action)
+    {
+        Thread.Sleep(300);
+        GatherClick(action);
     }
 
     static void TellNoFile() => MessageBox.Show(
