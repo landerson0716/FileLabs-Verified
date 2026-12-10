@@ -1,23 +1,22 @@
 # Every release's notes, newest first, shown by What's new (WhatsNewWindow.cs).
 # "## version | date | title", then the notes: "- " a point, a line in ** ** a heading, anything else a paragraph.
+# Write for any reader: say what is new and how it works. Do not address the reader, and do not describe old problems.
 
-## 1.0.89 | 2026-12-10 | The first menu, fixed
-The commands are in Windows 11's first right-click menu, and they work there. This release covers 1.0.82 to 1.0.88; the notes waited until you confirmed the menu.
+## 1.0.90 | 2026-12-10 | The Explorer menu
+The File Labs commands work from the first right-click menu in Windows 11, and from **Show more options**.
 **The first menu**
-- Setup turns Windows Developer Mode on for the menu registration, then puts the setting back when it is done. Without it, Windows refused the menu with error 0x80073CFF ("not signed").
-- Setup now writes the menu's manifest in your own folder, where Windows is allowed to write. Before, it wrote inside Program Files, and Windows answered "Access is denied" (0x80070005), so no menu appeared.
-- Windows now gets PNG pictures for the menu. It accepts only PNG, JPG or JPEG, and the old icon in another format stopped the registration.
-- If the registration fails again, File Labs writes the reason and both folder paths to `%TEMP%\FileLabs-explorer-register.txt`, so the note you send says what to fix.
+- Setup turns Windows Developer Mode on for the menu registration, then puts the setting back.
+- The menu package is written in a folder that the user can write.
+- The menu uses PNG pictures.
+- If the registration fails, the reason goes to `%TEMP%\FileLabs-explorer-register.txt`.
 **Show more options**
-- **Copy with File Labs**, **Move with File Labs** and the hash commands now get the file you clicked. Before, they got nothing, so they looked like they did nothing.
-- When you select many files, you get one folder picker for the whole selection, not one for each file.
-- The ten hash items no longer take the icon out of the 80 MB app each time the menu opens, so the old menu opens faster.
-**Two tools are gone**
-- The update check left the app: the sidebar icon, its window and the hourly check. New versions come from the setup file, as before.
-- The folder integrity tools left too: make a folder list, check a folder, and folder reports. Transfers still write their HTML report into the destination.
+- **Copy with File Labs**, **Move with File Labs** and the hash commands use the clicked item.
+- One folder picker opens for a whole selection.
+- The hash items share one icon.
+**The app**
+- The update check and the folder integrity tools are no longer part of the app. New versions come from the setup file. Transfers write their HTML report into the destination.
 **What's new**
-- The What's new window no longer crashes when the picture for the month is missing; it shows a plain band instead.
-- A December picture is there.
+- The window shows a plain band when a month picture is missing.
 
 ## 1.0.81 | 2026-12-10 | The new Explorer menu, done right
 The commands in Windows 11's first right-click menu now do what they say.
