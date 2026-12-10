@@ -34,17 +34,19 @@ internal static class ExplorerIntegration
         }
         using (var shell = Registry.CurrentUser.CreateSubKey(hashRoot + @"\shell"))
         {
+            // No per-item icon: Explorer takes each one out of the 80 MB exe while it builds the menu, and ten
+            // copies of the same picture made the old menu slow to open (1.0.87 report). The parent has one.
             foreach (string algorithm in Algorithms)
                 AddVerb(hashRoot + @"\shell\FileLabs." + algorithm.Replace("-", "").Replace("#", "3"),
-                    algorithm, $"\"{exe}\" --explorer-hash \"{algorithm}\" \"%1\"");
+                    algorithm, $"\"{exe}\" --explorer-hash \"{algorithm}\" \"%1\"", withIcon: false);
         }
     }
 
-    static void AddVerb(string keyPath, string label, string command)
+    static void AddVerb(string keyPath, string label, string command, bool withIcon = true)
     {
         using var key = Registry.CurrentUser.CreateSubKey(keyPath);
         key.SetValue("", label);
-        key.SetValue("Icon", Environment.ProcessPath ?? "FileLabs.exe");
+        if (withIcon) key.SetValue("Icon", Environment.ProcessPath ?? "FileLabs.exe");
         key.SetValue("MultiSelectModel", "Player");
         using var cmd = Registry.CurrentUser.CreateSubKey(keyPath + @"\command");
         cmd.SetValue("", command);
