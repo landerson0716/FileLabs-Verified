@@ -25,7 +25,9 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        bool backgroundTransfer = args.Any(a => a.StartsWith("--explorer-background-", StringComparison.Ordinal))
+        // The modern (Windows 11) menu sends these two as well: both show a folder picker and transfer in the
+        // background, never opening the main window.
+        bool backgroundTransfer = args.Any(a => a.StartsWith("--explorer-background-", StringComparison.Ordinal) || a is "--explorer-copy" or "--explorer-move")
             || args.Length > 0 && args[0] is "copy" or "move";
         bool standaloneExplorerHash = args.Any(a => a.Equals("--explorer-hash", StringComparison.Ordinal));
         if (Running && !backgroundTransfer && !standaloneExplorerHash)
@@ -108,7 +110,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            MessageBox.Show("File Labs could not start the requested Explorer action.\\n\\n" + ex.Message,
+            MessageBox.Show("File Labs could not start the requested Explorer action.\n\n" + ex.Message,
                 "File Labs", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
             return;
@@ -194,6 +196,11 @@ public partial class App : Application
             int marker = Array.FindIndex(args, a => a.StartsWith("--explorer-background-", StringComparison.Ordinal));
             action = args[marker]["--explorer-background-".Length..];
             start = marker + 1;
+        }
+        else if (Array.FindIndex(args, a => a is "--explorer-copy" or "--explorer-move") is int verb && verb >= 0)
+        {
+            action = args[verb]["--explorer-".Length..];
+            start = verb + 1;
         }
         else if (args.Length > 0 && args[0] is "copy" or "move")
         {
@@ -285,17 +292,16 @@ public partial class App : Application
     {
         int marker = Array.FindIndex(args, a => a.Equals("--explorer-hash", StringComparison.Ordinal));
         if (marker < 0) return false;
-        if (marker + 1 >= args.Length) { Shutdown(2); return true; }
 
-        string algorithm = args[marker + 1].Trim().Trim('"');
-        if (!HashingWindow.Algorithms.Contains(algorithm, StringComparer.Ordinal))
-        {
-            Shutdown(2);
-            return true;
-        }
+        // The algorithm comes first, as the Explorer commands send it. Without one (an older command, or a
+        // plain list of files) SHA-256 is used, so the hash window still opens.
+        int start = marker + 1;
+        string algorithm = "SHA-256";
+        if (start < args.Length && HashingWindow.Algorithms.Contains(args[start].Trim().Trim('"'), StringComparer.Ordinal))
+            algorithm = args[start++].Trim().Trim('"');
 
         var files = new List<string>();
-        foreach (string raw in args.Skip(marker + 2))
+        foreach (string raw in args.Skip(start))
         {
             string arg = raw.Trim().Trim('"');
             bool listMarker = arg.StartsWith("*", StringComparison.Ordinal);

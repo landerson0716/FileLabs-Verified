@@ -59,7 +59,9 @@ public:
     HRESULT STDMETHODCALLTYPE Invoke(IShellItemArray*items,IBindCtx*) override {
         if(!items)return E_INVALIDARG;
         DWORD count=0; HRESULT hr=items->GetCount(&count); if(FAILED(hr))return hr;
-        std::wstring args=action==0?L" --explorer-copy":action==1?L" --explorer-move":L" --explorer-hash "+Quote(HASHES[algorithm<0?5:algorithm]);
+        // Copy and move go the same way as the classic commands: a folder picker, then a transfer
+        // in the background, so the main window never opens. Hash opens its own results window.
+        std::wstring args=action==0?L" --explorer-background-copy":action==1?L" --explorer-background-move":L" --explorer-hash "+Quote(HASHES[algorithm<0?5:algorithm]);
         bool found=false;
         for(DWORD i=0;i<count;i++){
             IShellItem*item=nullptr; if(FAILED(items->GetItemAt(i,&item)))continue;

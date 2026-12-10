@@ -1,6 +1,12 @@
 # Every release's notes, newest first, shown by What's new (WhatsNewWindow.cs).
 # "## version | date | title", then the notes: "- " a point, a line in ** ** a heading, anything else a paragraph.
 
+## 1.0.81 | 2026-12-10 | The new Explorer menu, done right
+The commands in Windows 11's first right-click menu now do what they say.
+- **Copy with File Labs** and **Move with File Labs** open a folder picker, then copy or move in the background. The main window no longer opens.
+- With verification on, the transfer still writes its HTML report into the destination, as before.
+- **Calculate hashes with File Labs** opens the same hash window as in the app, for each algorithm in its submenu.
+
 ## 1.0.80 | 2026-11-26 | Your way
 Copies and moves stop opening a window over your files, and File Labs bends to the way you work. Most of this came from your mails: thank you.
 **Transfers out of the way**
