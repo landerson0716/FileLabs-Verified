@@ -28,6 +28,33 @@ if ($LASTEXITCODE -ne 0) { throw "publish failed" }
 $size = (Get-ChildItem $publishDir -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB
 Write-Host ("  published: {0:N0} MB in dist\app" -f $size) -ForegroundColor DarkGray
 
+# The Windows 11 first-menu commands (native\ExplorerCommand) as the GitHub workflow builds them: the same MSVC
+# command line, into the published folder, so the installer carries them and a local build is complete.
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$vs = if (Test-Path $vswhere) { & $vswhere -latest -products '*' -property installationPath } else { $null }
+if (-not $vs) { throw "Visual Studio C++ build tools not found - install 'Desktop development with C++' so the Windows 11 Explorer commands can be built" }
+$vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+if (-not (Test-Path $vcvars)) { throw "vcvars64.bat not found under $vs - install the C++ build tools" }
+$nativeSrc = (Resolve-Path (Join-Path $root 'native\ExplorerCommand\ExplorerCommand.cpp')).Path
+$nativeDef = (Resolve-Path (Join-Path $root 'native\ExplorerCommand\ExplorerCommand.def')).Path
+$nativeOut = Join-Path $publishDir 'ExplorerCommand.dll'
+# Through a small batch file: vcvars64.bat sets the compiler's paths for that session, and the quoting stays in one place.
+# Written with CRLF line ends, which cmd's batch parser expects, whatever this script's own line ends are.
+$nativeBat = Join-Path ([System.IO.Path]::GetTempPath()) "filelabs-native-$(Get-Random).bat"
+$nativeBatText = @(
+    '@echo off'
+    'call "' + $vcvars + '" >nul'
+    'cl /nologo /LD /EHsc /std:c++17 /DUNICODE /D_UNICODE "' + $nativeSrc + '" "' + $nativeDef + '" shell32.lib /link /OUT:"' + $nativeOut + '"'
+) -join "`r`n"
+[System.IO.File]::WriteAllText($nativeBat, $nativeBatText + "`r`n", [System.Text.Encoding]::ASCII)
+& cmd /c $nativeBat
+$nativeCode = $LASTEXITCODE
+Remove-Item -LiteralPath $nativeBat -Force -ErrorAction SilentlyContinue
+if ($nativeCode -ne 0 -or -not (Test-Path $nativeOut)) { throw 'Native Explorer extension compilation failed.' }
+Copy-Item (Join-Path $root 'native\ExplorerCommand\AppxManifest.xml') $publishDir
+Copy-Item (Join-Path $root 'native\ExplorerCommand\register.ps1') (Join-Path $publishDir 'Register-ExplorerExtension.ps1')
+Write-Host '  ExplorerCommand.dll built for the Windows 11 menu' -ForegroundColor DarkGray
+
 if ($SkipInstaller) { return }
 
 $iscc = @(
