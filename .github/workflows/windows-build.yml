@@ -126,8 +126,7 @@ jobs:
           $log | Write-Host
           if ($LASTEXITCODE -ne 0) {
             $tail = (($log -split "`r?`n") | Where-Object { $_.Trim() } | Select-Object -Last 8) -join ' | '
-            $tail = $tail.Replace('%', '%25')
-            Write-Host "::error title=Inno Setup failure::$tail"
+            Write-Host "::error title=Inno Setup failure::$($tail.Replace('%', '%25'))"
             throw "Inno Setup failed with exit code $LASTEXITCODE"
           }
           $setup = "dist/FileLabs-$version-setup.exe"

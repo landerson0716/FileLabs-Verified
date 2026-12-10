@@ -245,8 +245,8 @@ begin
   if WizardSilent then
     for I := 1 to 50 do
       if CheckForMutexes('FileLabs-' + GetUserNameString) then Sleep(200) else Break;
-  { Already on, before [Run]: the Windows 11 menu registration there is refused without it. CurStepChanged runs after
-    [Run], which is one step too late. }
+  { Turned on before the [Run] section: the Windows 11 menu registration there is refused without it, and CurStepChanged
+    runs after that section, one step too late. }
   EnableDeveloperMode();
   StopFileLabs();
   MoveOldData();
