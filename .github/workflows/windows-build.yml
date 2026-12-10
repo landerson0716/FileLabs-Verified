@@ -122,8 +122,14 @@ jobs:
           if (-not $iscc) { throw 'Inno Setup compiler was not found.' }
           $version = (Select-Xml -Path FileExplorer.csproj -XPath '/Project/PropertyGroup/Version' | Select-Object -First 1).Node.InnerText
           if (-not $version) { throw 'Could not read app version from FileExplorer.csproj.' }
-          & $iscc "/DAppVersion=$version" installer/FileLabs.iss /Q
-          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+          $log = & $iscc "/DAppVersion=$version" installer/FileLabs.iss /Q 2>&1 | Out-String
+          $log | Write-Host
+          if ($LASTEXITCODE -ne 0) {
+            $tail = (($log -split "`r?`n") | Where-Object { $_.Trim() } | Select-Object -Last 8) -join ' | '
+            $tail = $tail.Replace('%', '%25')
+            Write-Host "::error title=Inno Setup failure::$tail"
+            throw "Inno Setup failed with exit code $LASTEXITCODE"
+          }
           $setup = "dist/FileLabs-$version-setup.exe"
           if (-not (Test-Path $setup)) { throw "Installer output missing: $setup" }
           Write-Host "Created $setup"
