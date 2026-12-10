@@ -134,8 +134,9 @@ jobs:
           Copy-Item dist/app/app.png $packageRoot -Force
           $msix = Join-Path $PWD 'dist/FileLabs-Sparse.msix'
           Write-Host "Creating sparse package at $msix"
-          & $env:FILELABS_MAKEAPPX pack /d $packageRoot /p $msix /nv
-          if ($LASTEXITCODE -ne 0) { throw "MakeAppx failed with exit code $LASTEXITCODE" }
+          $pack = Start-Process -FilePath $env:FILELABS_MAKEAPPX -ArgumentList "pack /d `"$packageRoot`" /p `"$msix`" /nv" -PassThru
+          if (-not $pack.WaitForExit(120000)) { Stop-Process -Id $pack.Id -Force -ErrorAction SilentlyContinue; throw 'MakeAppx exceeded its 120-second limit and was stopped.' }
+          if ($pack.ExitCode -ne 0) { throw "MakeAppx failed with exit code $($pack.ExitCode)" }
           if (-not (Test-Path $msix)) { throw 'MakeAppx returned without creating the MSIX file.' }
           "FILELABS_MSIX=$msix" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Write-Host "Created sparse package ($((Get-Item $msix).Length) bytes)."
@@ -164,10 +165,13 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           Write-Host 'Adding temporary signing certificate to the current-user trust stores.'
-          & certutil.exe -user -addstore -f Root $env:FILELABS_CERT
-          if ($LASTEXITCODE -ne 0) { throw "Adding certificate to Root store failed (exit $LASTEXITCODE)." }
-          & certutil.exe -user -addstore -f TrustedPeople $env:FILELABS_CERT
-          if ($LASTEXITCODE -ne 0) { throw "Adding certificate to TrustedPeople store failed (exit $LASTEXITCODE)." }
+          $certutil = Join-Path $env:WINDIR 'System32\certutil.exe'
+          $rootImport = Start-Process -FilePath $certutil -ArgumentList "-user -addstore -f Root `"$env:FILELABS_CERT`"" -PassThru
+          if (-not $rootImport.WaitForExit(60000)) { Stop-Process -Id $rootImport.Id -Force -ErrorAction SilentlyContinue; throw 'Adding the signing certificate to Root exceeded 60 seconds.' }
+          if ($rootImport.ExitCode -ne 0) { throw "Adding certificate to Root store failed (exit $($rootImport.ExitCode))." }
+          $peopleImport = Start-Process -FilePath $certutil -ArgumentList "-user -addstore -f TrustedPeople `"$env:FILELABS_CERT`"" -PassThru
+          if (-not $peopleImport.WaitForExit(60000)) { Stop-Process -Id $peopleImport.Id -Force -ErrorAction SilentlyContinue; throw 'Adding the signing certificate to TrustedPeople exceeded 60 seconds.' }
+          if ($peopleImport.ExitCode -ne 0) { throw "Adding certificate to TrustedPeople store failed (exit $($peopleImport.ExitCode))." }
           $trusted = Get-ChildItem Cert:\CurrentUser\Root | Where-Object Thumbprint -eq $env:FILELABS_CERT_THUMBPRINT
           if (-not $trusted) { throw 'Signing certificate was not found in the current-user Root store after import.' }
           Write-Host 'Signing certificate is present in the Root trust store.'
@@ -177,8 +181,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           Write-Host "Signing $env:FILELABS_MSIX"
-          & $env:FILELABS_SIGNTOOL sign /fd SHA256 /f $env:FILELABS_PFX /p $env:FILELABS_CERT_PASSWORD $env:FILELABS_MSIX
-          if ($LASTEXITCODE -ne 0) { throw "SignTool failed to sign the sparse MSIX package (exit $LASTEXITCODE)." }
+          $sign = Start-Process -FilePath $env:FILELABS_SIGNTOOL -ArgumentList "sign /fd SHA256 /f `"$env:FILELABS_PFX`" /p $env:FILELABS_CERT_PASSWORD `"$env:FILELABS_MSIX`"" -PassThru
+          if (-not $sign.WaitForExit(120000)) { Stop-Process -Id $sign.Id -Force -ErrorAction SilentlyContinue; throw 'SignTool signing exceeded its 120-second limit and was stopped.' }
+          if ($sign.ExitCode -ne 0) { throw "SignTool failed to sign the sparse MSIX package (exit $($sign.ExitCode))." }
           Copy-Item $env:FILELABS_MSIX (Join-Path $PWD 'dist/app/FileLabs-Sparse.msix') -Force
           Write-Host 'MSIX signing completed.'
 
@@ -187,8 +192,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           Write-Host 'Verifying MSIX signature using Authenticode policy.'
-          & $env:FILELABS_SIGNTOOL verify /pa /v $env:FILELABS_MSIX
-          if ($LASTEXITCODE -ne 0) { throw "Signed sparse MSIX package verification failed (exit $LASTEXITCODE)." }
+          $verify = Start-Process -FilePath $env:FILELABS_SIGNTOOL -ArgumentList "verify /pa /v `"$env:FILELABS_MSIX`"" -PassThru
+          if (-not $verify.WaitForExit(120000)) { Stop-Process -Id $verify.Id -Force -ErrorAction SilentlyContinue; throw 'SignTool verification exceeded its 120-second limit and was stopped.' }
+          if ($verify.ExitCode -ne 0) { throw "Signed sparse MSIX package verification failed (exit $($verify.ExitCode))." }
           Write-Host 'MSIX signature verification passed.'
 
       - name: Run integrity feature self-tests
