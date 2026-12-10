@@ -1,29 +1,6 @@
 # Every release's notes, newest first, shown by What's new (WhatsNewWindow.cs).
 # "## version | date | title", then the notes: "- " a point, a line in ** ** a heading, anything else a paragraph.
 
-## 1.0.86 | 2026-12-10 | The first menu registers at last
-- Setup turned **Developer Mode** on one step too late, after the step that registers the Windows 11 menu commands. Windows refused the registration, so the commands only showed under **Show more options**.
-- Developer Mode is now on before the registration starts, and Setup puts it back as it was when it ends.
-- The note in `%TEMP%\FileLabs-explorer-register.txt` now says whether Developer Mode was on when a registration failed. It is also cleared at the start of every try, so a note from an old failure is not read as the current one.
-
-## 1.0.85 | 2026-12-10 | One picker for the whole selection
-- A selection of several files from **Show more options** now gets one folder picker, not one per file. Explorer starts one File Labs for each file; the first one collects the rest, then copies or moves them all to the folder you choose.
-- The picker can take half a second longer to appear after the click.
-
-## 1.0.84 | 2026-12-10 | The old menu sends its file again
-- The commands under **Show more options** got no file from Windows, so they closed at once. The command asked for every selected item with a placeholder that this menu does not expand. It now asks for the file itself.
-- A command that still arrives with no file now says so in a message, instead of closing without a word.
-
-## 1.0.83 | 2026-12-10 | Developer Mode for a moment, What's new fixed
-- Setup turns **Developer Mode** on just long enough to register the Windows 11 menu commands, then puts the setting back as it was. Windows refuses an unsigned app package without it (error 0x80073CFF).
-- **What's new** no longer closes the app when the release has no picture for its month.
-- Each Explorer command now writes a line to `%TEMP%\FileLabs-explorer-invoke.txt` and `%TEMP%\FileLabs-explorer-launch.txt`, so a command that seems to do nothing says where it stopped. The command also starts File Labs directly if the shell refuses to start it.
-
-## 1.0.82 | 2026-12-10 | Two icons gone, the Explorer menu fixed
-- The **updates** icon and the **folder integrity** icon are gone from the sidebar, and the self-updater and the folder-manifest tools with them. Copies still write their HTML report.
-- Windows 11's first right-click menu now gets the File Labs commands: the package pointed at an icon file that Windows rejects, so it never registered.
-- The installer clears an old registration first, so a reinstall always replaces the old menu commands.
-
 ## 1.0.81 | 2026-12-10 | The new Explorer menu, done right
 The commands in Windows 11's first right-click menu now do what they say.
 - **Copy with File Labs** and **Move with File Labs** open a folder picker, then copy or move in the background. The main window no longer opens.
